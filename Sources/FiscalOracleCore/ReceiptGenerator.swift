@@ -1,0 +1,629 @@
+import Foundation
+
+public protocol OracleRandomSource {
+    mutating func nextInt(upperBound: Int) -> Int
+}
+
+public struct SystemOracleRandom: OracleRandomSource {
+    private var generator = SystemRandomNumberGenerator()
+
+    public init() {}
+
+    public mutating func nextInt(upperBound: Int) -> Int {
+        Int.random(in: 0..<max(1, upperBound), using: &generator)
+    }
+}
+
+public struct SeededOracleRandom: OracleRandomSource {
+    private var state: UInt64
+
+    public init(seed: UInt64) {
+        state = seed == 0 ? 0x9E37_79B9_7F4A_7C15 : seed
+    }
+
+    public mutating func nextInt(upperBound: Int) -> Int {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return Int((state >> 32) % UInt64(max(1, upperBound)))
+    }
+}
+
+public struct ReceiptGenerator {
+    public let content: ReceiptContent
+    public let language: AppLanguage
+
+    private var declineReasons: [String] {
+        if language == .english {
+            return [
+                "the couch has already been authorized",
+                "the internal drama limit has been reached",
+                "this transaction requires less heroism",
+                "the anxiety balance is temporarily negative",
+                "the system found no evidence supporting panic",
+                "the customer has not eaten recently",
+                "the doubts have passed their expiration date",
+                "the transaction looks more important than it is"
+            ]
+        }
+        return [
+            "диван уже авторизован",
+            "внутренний лимит драматизма исчерпан",
+            "операция требует меньше героизма",
+            "баланс тревоги временно отрицательный",
+            "система не нашла подтверждения панике",
+            "пользователь слишком давно не ел",
+            "срок действия сомнений истек",
+            "операция выглядит важнее, чем является"
+        ]
+    }
+
+    private var serviceActs: [String] {
+        if language == .english {
+            return [
+                "forward movement recorded",
+                "one decent attempt accepted",
+                "right to pause confirmed",
+                "common sense reserve found",
+                "false urgency written off",
+                "small victory accounted for"
+            ]
+        }
+        return [
+            "зафиксирован факт движения вперед",
+            "принята одна нормальная попытка",
+            "подтверждено право на паузу",
+            "обнаружен запас здравого смысла",
+            "списана лишняя срочность",
+            "учтена маленькая победа"
+        ]
+    }
+
+    private var classifiedLines: [String] {
+        if language == .english {
+            return [
+                "[DATA REDACTED]",
+                "Item from a sealed plan",
+                "Unauthorized event",
+                "Details of a good outcome",
+                "Undisclosed coincidence",
+                "[LINE REMOVED]"
+            ]
+        }
+        return [
+            "[ДАННЫЕ СКРЫТЫ]",
+            "Пункт из закрытого плана",
+            "Событие без допуска",
+            "Сведения о хорошем исходе",
+            "Неразглашенная случайность",
+            "[СТРОКА ИЗЪЯТА]"
+        ]
+    }
+
+    public init(content: ReceiptContent, language: AppLanguage = .russian) {
+        self.content = content
+        self.language = language
+    }
+
+    public func generate<R: OracleRandomSource>(
+        daily: Bool,
+        profile: inout OracleProfile,
+        now: Date = Date(),
+        random: inout R
+    ) -> ReceiptDocument {
+        let probeTheme = pickProbeTheme(profile: &profile, now: now, random: &random)
+        let kind = pickKind(daily: daily, profile: &profile, random: &random)
+        let number = String(1_000 + random.nextInt(upperBound: 9_000))
+        let cashier = pick(
+            content.cashiers,
+            random: &random,
+            fallback: language.text(russian: "Вселенная", english: "The Universe")
+        )
+        let document: ReceiptDocument
+
+        switch kind {
+        case .regular:
+            let count = 4 + random.nextInt(upperBound: 2)
+            let items = pickItems(count: count, probeTheme: probeTheme, profile: &profile, random: &random)
+            let pickedPrediction = pickPrediction(profile: &profile, now: now, random: &random)
+            document = ReceiptDocument(
+                createdAt: now,
+                kind: .regular,
+                isDaily: daily,
+                shop: pick(
+                    content.shops,
+                    random: &random,
+                    fallback: language.text(russian: "Киоск случайностей", english: "Kiosk of Coincidences")
+                ),
+                cashier: cashier,
+                number: number,
+                dateText: ReceiptDates.receiptDate(now, language: language),
+                items: items,
+                notices: [],
+                total: pick(
+                    content.moods,
+                    random: &random,
+                    fallback: language.text(russian: "терпимо", english: "acceptable")
+                ),
+                payment: language.text(russian: "принято без понимания", english: "accepted without understanding"),
+                prediction: pickedPrediction.text,
+                footer: language.text(
+                    russian: "Спасибо, что выбрали случайность.",
+                    english: "Thank you for choosing chance."
+                ),
+                language: language
+            )
+            recordGenerated(daily: daily, tone: pickedPrediction.tone, kind: .regular, now: now, profile: &profile)
+
+        case .paymentDeclined:
+            let count = 3 + random.nextInt(upperBound: 2)
+            let reason = pick(
+                declineReasons,
+                random: &random,
+                fallback: language.text(russian: "касса передумала", english: "the register changed its mind")
+            )
+            document = ReceiptDocument(
+                createdAt: now,
+                kind: kind,
+                isDaily: daily,
+                shop: language.text(russian: "Терминал отказанных операций", english: "Declined Transactions Terminal"),
+                cashier: cashier,
+                number: number,
+                dateText: ReceiptDates.receiptDate(now, language: language),
+                items: pickItems(count: count, probeTheme: probeTheme, profile: &profile, random: &random),
+                notices: [
+                    language.text(russian: "ОПЛАТА ОТКЛОНЕНА", english: "PAYMENT DECLINED"),
+                    "\(language.text(russian: "ПРИЧИНА", english: "REASON")): \(reason)"
+                ],
+                total: language.text(russian: "действие не требуется", english: "no action required"),
+                payment: nil,
+                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                footer: language.text(
+                    russian: "Спасибо, что не оплатили лишнее.",
+                    english: "Thank you for not paying for the unnecessary."
+                ),
+                language: language
+            )
+            recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
+
+        case .fateRefund:
+            let count = 3 + random.nextInt(upperBound: 2)
+            document = ReceiptDocument(
+                createdAt: now,
+                kind: kind,
+                isDaily: daily,
+                shop: language.text(russian: "Отдел возврата судьбы", english: "Fate Returns Department"),
+                cashier: cashier,
+                number: number,
+                dateText: ReceiptDates.receiptDate(now, language: language),
+                items: pickItems(count: count, probeTheme: probeTheme, profile: &profile, price: "-0.00", random: &random),
+                notices: [language.text(russian: "ВОЗВРАТ СУДЬБЫ", english: "FATE REFUND")],
+                total: language.text(russian: "тревога возвращена поставщику", english: "anxiety returned to supplier"),
+                payment: language.text(russian: "аннулировано без объяснений", english: "voided without explanation"),
+                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                footer: language.text(russian: "Спасибо, что сохранили чек.", english: "Thank you for keeping the receipt."),
+                language: language
+            )
+            recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
+
+        case .future:
+            let futureDate = Calendar.current.date(
+                byAdding: .minute,
+                value: (1 + random.nextInt(upperBound: 7)) * 1_440 + 10 + random.nextInt(upperBound: 240),
+                to: now
+            ) ?? now
+            document = ReceiptDocument(
+                createdAt: now,
+                kind: kind,
+                isDaily: daily,
+                shop: language.text(russian: "Касса из будущего", english: "Checkout from the Future"),
+                cashier: cashier,
+                number: number,
+                dateText: ReceiptDates.receiptDate(futureDate, language: language),
+                items: pickItems(count: 4, probeTheme: probeTheme, profile: &profile, random: &random),
+                notices: [
+                    language.text(russian: "ЧЕК ИЗ БУДУЩЕГО", english: "RECEIPT FROM THE FUTURE"),
+                    language.text(
+                        russian: "ПОМЕТКА: документ прибыл раньше владельца",
+                        english: "NOTE: document arrived before its owner"
+                    )
+                ],
+                total: language.text(russian: "будет понятнее позже", english: "it will make sense later"),
+                payment: nil,
+                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                footer: language.text(
+                    russian: "Спасибо, что дождались заранее.",
+                    english: "Thank you for waiting ahead of schedule."
+                ),
+                language: language
+            )
+            recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
+
+        case .serviceDocument:
+            let items = (0..<2).map { _ in
+                let value = pick(
+                    serviceActs,
+                    random: &random,
+                    fallback: language.text(russian: "факт принят к сведению", english: "fact acknowledged")
+                )
+                return ReceiptItem(displayName: value, price: "0.00")
+            }
+            let basis = pick(
+                content.rareNotes,
+                random: &random,
+                fallback: language.text(russian: "касса моргнула первой", english: "the register blinked first")
+            )
+            document = ReceiptDocument(
+                createdAt: now,
+                kind: kind,
+                isDaily: daily,
+                shop: language.text(russian: "Служебный отдел Вселенной", english: "Universe Service Department"),
+                cashier: cashier,
+                number: number,
+                dateText: ReceiptDates.receiptDate(now, language: language),
+                items: items,
+                notices: [
+                    language.text(russian: "СЛУЖЕБНЫЙ ДОКУМЕНТ", english: "SERVICE DOCUMENT"),
+                    "\(language.text(russian: "ОСНОВАНИЕ", english: "BASIS")): \(basis)"
+                ],
+                total: language.text(russian: "акт принят к сведению", english: "report acknowledged"),
+                payment: nil,
+                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                footer: language.text(
+                    russian: "Подпись: Дежурная вероятность.",
+                    english: "Signed: Probability on Duty."
+                ),
+                language: language
+            )
+            recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
+
+        case .classified:
+            let items = (0..<4).map { _ in
+                let value = pick(
+                    classifiedLines,
+                    random: &random,
+                    fallback: language.text(russian: "[ДАННЫЕ СКРЫТЫ]", english: "[DATA REDACTED]")
+                )
+                return ReceiptItem(displayName: value, price: "0.00")
+            }
+            document = ReceiptDocument(
+                createdAt: now,
+                kind: kind,
+                isDaily: daily,
+                shop: language.text(russian: "Архив закрытых чеков", english: "Classified Receipt Archive"),
+                cashier: cashier,
+                number: number,
+                dateText: ReceiptDates.receiptDate(now, language: language),
+                items: items,
+                notices: [
+                    language.text(russian: "ДОКУМЕНТ НЕ ДЛЯ ВАС", english: "DOCUMENT NOT FOR YOU"),
+                    language.text(russian: "ДОСТУП: частичный", english: "ACCESS: partial")
+                ],
+                total: language.text(russian: "достаточно знать главное", english: "the essential part is enough"),
+                payment: nil,
+                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                footer: language.text(
+                    russian: "Спасибо, что не вскрыли лишнее.",
+                    english: "Thank you for not opening anything unnecessary."
+                ),
+                language: language
+            )
+            recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
+        }
+
+        return document
+    }
+
+    public func makeOffers<R: OracleRandomSource>(
+        for receipt: ReceiptDocument,
+        profile: OracleProfile,
+        random: inout R
+    ) -> [ReceiptOffer] {
+        guard !content.themes.isEmpty else { return [] }
+        let existing = Set(receipt.items.map(\.canonicalName))
+        var availableThemes = content.themes
+        var offers: [ReceiptOffer] = []
+
+        while !availableThemes.isEmpty && offers.count < 2 {
+            let weightedThemes = availableThemes.map { theme in
+                (theme, max(1, 10 + (profile.themeScores[theme.key] ?? 0) * 3))
+            }
+            let theme = weightedPick(weightedThemes, random: &random) ?? availableThemes[0]
+            availableThemes.removeAll { $0.key == theme.key }
+            let choices = (theme.items.positive + theme.items.neutral).filter {
+                !existing.contains($0) && !offers.map(\.canonicalName).contains($0)
+            }
+            guard !choices.isEmpty else { continue }
+            let item = pick(choices, random: &random, fallback: choices[0])
+            let discount = random.nextInt(upperBound: 100) < 78
+                ? 15 + random.nextInt(upperBound: 9) * 5
+                : 0
+            offers.append(ReceiptOffer(
+                displayName: item,
+                canonicalName: item,
+                themeKey: theme.key,
+                discountPercent: discount
+            ))
+        }
+        return offers
+    }
+
+    public func recordAcceptedOffer(_ offer: ReceiptOffer, profile: inout OracleProfile) {
+        profile.remember(offer.canonicalName, at: \.likedItems, limit: 30)
+        profile.remember(offer.canonicalName, at: \.recentItems, limit: 45)
+        profile.themeScores[offer.themeKey] = clampedThemeScore((profile.themeScores[offer.themeKey] ?? 0) + 3)
+    }
+
+    public func recordCanceledItem(_ item: ReceiptItem, receipt: ReceiptDocument, profile: inout OracleProfile) {
+        profile.remember(item.canonicalName, at: \.returnedItems, limit: 30)
+        profile.remember(item.canonicalName, at: \.recentItems, limit: 45)
+        if let theme = content.theme(containing: item.canonicalName) ?? inferTheme(from: receipt) {
+            profile.themeScores[theme.key] = clampedThemeScore((profile.themeScores[theme.key] ?? 0) - 3)
+        }
+    }
+
+    public func recordShare(of receipt: ReceiptDocument, profile: inout OracleProfile) {
+        profile.shareCount += 1
+        if receipt.kind.isRare { profile.rareShareCount += 1 }
+        if let tone = content.tone(ofPrediction: receipt.prediction) {
+            profile.sharedToneCounts[tone.rawValue, default: 0] += 1
+        }
+        if let theme = inferTheme(from: receipt) {
+            profile.themeScores[theme.key] = clampedThemeScore((profile.themeScores[theme.key] ?? 0) + 2)
+        }
+    }
+
+    private func pickKind<R: OracleRandomSource>(
+        daily: Bool,
+        profile: inout OracleProfile,
+        random: inout R
+    ) -> ReceiptKind {
+        var chance = daily ? 8 : 7
+        if profile.extraReceiptCount >= 5 { chance -= 1 }
+        if profile.shareCount >= 3 { chance -= 1 }
+        chance = max(5, chance)
+        guard random.nextInt(upperBound: chance) == 0 else { return .regular }
+
+        let allowed = ReceiptKind.rareCases.filter { !profile.recentRareKinds.contains($0.rawValue) }
+        let choices = allowed.isEmpty ? ReceiptKind.rareCases : allowed
+        let selected = pick(choices, random: &random, fallback: .paymentDeclined)
+        profile.remember(selected.rawValue, at: \.recentRareKinds, limit: 2)
+        return selected
+    }
+
+    private func pickProbeTheme<R: OracleRandomSource>(
+        profile: inout OracleProfile,
+        now: Date,
+        random: inout R
+    ) -> ContentTheme? {
+        let weighted = content.themes.map { theme in
+            var weight = 10 + (profile.themeScores[theme.key] ?? 0) * 3 + timeBonus(for: theme.key, now: now)
+            if profile.recentThemes.contains(theme.key) { weight = max(3, weight / 4) }
+            return (theme, max(1, weight))
+        }
+        let themeWeight = weighted.reduce(0) { $0 + $1.1 }
+        guard themeWeight > 0, random.nextInt(upperBound: 125 + themeWeight) >= 125 else { return nil }
+        guard let selected = weightedPick(weighted, random: &random) else { return nil }
+        profile.remember(selected.key, at: \.recentThemes, limit: min(2, max(0, content.themes.count - 1)))
+        return selected
+    }
+
+    private func pickItems<R: OracleRandomSource>(
+        count: Int,
+        probeTheme: ContentTheme?,
+        profile: inout OracleProfile,
+        price: String = "0.00",
+        random: inout R
+    ) -> [ReceiptItem] {
+        var selected: [String] = []
+        let target = min(count, max(1, content.items.all.count))
+        var attempts = 0
+        while selected.count < target && attempts < target * 20 {
+            let tone = weightedTone(weights: [.positive: 25, .neutral: 55, .negative: 20], buckets: content.items, random: &random)
+            let pool = content.items[tone]
+            if let item = weightedItem(from: pool, excluding: selected, profile: profile, random: &random) {
+                selected.append(item)
+            }
+            attempts += 1
+        }
+
+        if let theme = probeTheme, !theme.items.isEmpty {
+            let wantsDiscount = !theme.items.positive.isEmpty && random.nextInt(upperBound: 100) < 45
+            let preferred = wantsDiscount ? theme.items.positive : theme.items[theme.items.neutral.isEmpty ? .positive : .neutral]
+            if let probe = weightedItem(from: preferred, excluding: selected, profile: profile, random: &random) {
+                let display = wantsDiscount
+                    ? "\(language.text(russian: "Скидка", english: "Discount")): \(probe)"
+                    : probe
+                if selected.count >= target, !selected.isEmpty {
+                    selected[random.nextInt(upperBound: selected.count)] = display
+                } else {
+                    selected.append(display)
+                }
+            }
+        }
+
+        let visible = Array(selected.prefix(count))
+        for item in visible.reversed() {
+            profile.remember(item, at: \.recentItems, limit: 45)
+        }
+        return visible.map {
+            ReceiptItem(
+                displayName: $0,
+                canonicalName: $0
+                    .replacingOccurrences(of: "Скидка: ", with: "")
+                    .replacingOccurrences(of: "Discount: ", with: ""),
+                price: price
+            )
+        }
+    }
+
+    private func weightedItem<R: OracleRandomSource>(
+        from values: [String],
+        excluding selected: [String],
+        profile: OracleProfile,
+        random: inout R
+    ) -> String? {
+        let candidates = values.filter { !selected.contains($0) }
+        let weighted = candidates.map { item -> (String, Int) in
+            let recentIndex = profile.recentItems.firstIndex(of: item)
+            var weight = recentIndex.map { min(100, 20 + $0 * 5) } ?? 100
+            if let index = profile.returnedItems.firstIndex(of: item) {
+                weight = min(weight, min(100, 8 + index * 6))
+            }
+            if let index = profile.likedItems.firstIndex(of: item) {
+                weight = min(130, weight + max(8, 24 - index * 3))
+            }
+            return (item, weight)
+        }
+        return weightedPick(weighted, random: &random)
+    }
+
+    private func pickPrediction<R: OracleRandomSource>(
+        profile: inout OracleProfile,
+        now: Date,
+        random: inout R
+    ) -> (text: String, tone: Tone) {
+        var weights: [Tone: Int] = [.positive: 35, .neutral: 50, .negative: 15]
+        if let favorite = favoriteSharedTone(profile: profile) {
+            weights[favorite, default: 0] += favorite == .negative ? 8 : 12
+        }
+        let hour = Calendar.current.component(.hour, from: now)
+        if (6...10).contains(hour) { weights[.positive, default: 0] += 8 }
+        if hour >= 22 || hour <= 4 { weights[.neutral, default: 0] += 8 }
+        if profile.extraReceiptCount >= 5 { weights[.neutral, default: 0] += 6 }
+        weights[.negative] = min(weights[.negative] ?? 0, 25)
+
+        var tone = weightedTone(weights: weights, buckets: content.predictions, random: &random)
+        var candidates = content.predictions[tone].filter { !profile.recentPredictions.contains($0) }
+        if candidates.isEmpty {
+            for fallbackTone in Tone.allCases where fallbackTone != tone {
+                let fallback = content.predictions[fallbackTone].filter { !profile.recentPredictions.contains($0) }
+                if !fallback.isEmpty {
+                    tone = fallbackTone
+                    candidates = fallback
+                    break
+                }
+            }
+        }
+        if candidates.isEmpty { candidates = content.predictions[tone] }
+        let text = pick(
+            candidates,
+            random: &random,
+            fallback: language.text(
+                russian: "Не ищи знак. Ты уже держишь чек.",
+                english: "Do not look for a sign. You are already holding the receipt."
+            )
+        )
+        profile.remember(text, at: \.recentPredictions, limit: 30)
+        return (text, tone)
+    }
+
+    private func pickRarePrediction<R: OracleRandomSource>(
+        kind: ReceiptKind,
+        profile: inout OracleProfile,
+        random: inout R
+    ) -> String {
+        let values: [String]
+        switch kind {
+        case .paymentDeclined: values = content.paymentDeclinedPredictions
+        case .fateRefund: values = content.fateRefundPredictions
+        case .future: values = content.futurePredictions
+        case .serviceDocument: values = content.serviceDocumentPredictions
+        case .classified: values = content.classifiedPredictions
+        case .regular: values = content.predictions.all
+        }
+        let recent = profile.recentRarePredictions[kind.rawValue] ?? []
+        let candidates = values.filter { !recent.contains($0) }
+        let text = pick(
+            candidates.isEmpty ? values : candidates,
+            random: &random,
+            fallback: language.text(
+                russian: "Касса просит сохранить спокойствие.",
+                english: "The register asks you to remain calm."
+            )
+        )
+        var updated = recent.filter { $0 != text }
+        updated.insert(text, at: 0)
+        profile.recentRarePredictions[kind.rawValue] = Array(updated.prefix(min(10, max(0, values.count - 1))))
+        return text
+    }
+
+    private func recordGenerated(
+        daily: Bool,
+        tone: Tone?,
+        kind: ReceiptKind,
+        now: Date,
+        profile: inout OracleProfile
+    ) {
+        if daily { profile.dailyReceiptCount += 1 } else { profile.extraReceiptCount += 1 }
+        if let tone { profile.generatedToneCounts[tone.rawValue, default: 0] += 1 }
+        if kind.isRare {
+            profile.rareReceiptCount += 1
+            var progress = profile.anomaly(for: kind)
+            progress.count += 1
+            progress.lastDate = ReceiptDates.receiptDate(now, language: language)
+            profile.anomalies[kind.rawValue] = progress
+        }
+    }
+
+    private func favoriteSharedTone(profile: OracleProfile) -> Tone? {
+        let values = Tone.allCases.map { ($0, profile.sharedToneCounts[$0.rawValue] ?? 0) }
+        guard let maximum = values.map(\.1).max(), maximum >= 2 else { return nil }
+        let winners = values.filter { $0.1 == maximum }
+        return winners.count == 1 ? winners[0].0 : nil
+    }
+
+    private func weightedTone<R: OracleRandomSource>(
+        weights: [Tone: Int],
+        buckets: ToneBuckets,
+        random: inout R
+    ) -> Tone {
+        let available = Tone.allCases.filter { !buckets[$0].isEmpty }.map { ($0, max(0, weights[$0] ?? 0)) }
+        return weightedPick(available, random: &random) ?? .neutral
+    }
+
+    private func weightedPick<T, R: OracleRandomSource>(_ values: [(T, Int)], random: inout R) -> T? {
+        let total = values.reduce(0) { $0 + max(0, $1.1) }
+        guard total > 0 else { return nil }
+        var ticket = random.nextInt(upperBound: total)
+        for (value, weight) in values {
+            ticket -= max(0, weight)
+            if ticket < 0 { return value }
+        }
+        return values.last?.0
+    }
+
+    private func pick<T, R: OracleRandomSource>(
+        _ values: [T],
+        random: inout R,
+        fallback: T
+    ) -> T {
+        guard !values.isEmpty else { return fallback }
+        return values[random.nextInt(upperBound: values.count)]
+    }
+
+    private func inferTheme(from receipt: ReceiptDocument) -> ContentTheme? {
+        let scores = content.themes.map { theme in
+            (theme, receipt.items.filter { theme.items.all.contains($0.canonicalName) }.count)
+        }
+        guard let maximum = scores.map(\.1).max(), maximum > 0 else { return nil }
+        let winners = scores.filter { $0.1 == maximum }
+        return winners.count == 1 ? winners[0].0 : nil
+    }
+
+    private func clampedThemeScore(_ value: Int) -> Int {
+        min(8, max(-4, value))
+    }
+
+    private func timeBonus(for theme: String, now: Date) -> Int {
+        let calendar = Calendar.current
+        let hour = calendar.component(.hour, from: now)
+        let weekday = calendar.component(.weekday, from: now)
+        let isWeekday = weekday != 1 && weekday != 7
+        switch theme {
+        case "office" where isWeekday && (9...18).contains(hour): return 5
+        case "school" where isWeekday && (7...15).contains(hour): return 4
+        case "student" where (isWeekday && (10...22).contains(hour)) || hour >= 23 || hour <= 2: return 4
+        case "gaming" where hour >= 19 || hour <= 2 || !isWeekday: return 5
+        default: return 0
+        }
+    }
+}

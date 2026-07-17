@@ -1,0 +1,248 @@
+{
+  "themes": [
+    {
+      "key": "gaming",
+      "items": {
+        "positive": [
+          "Rare stamina loot",
+          "Critical luck",
+          "Save before chaos",
+          "Confidence buff",
+          "Mood upgrade",
+          "Victory pixel",
+          "Extra life",
+          "Honest side quest"
+        ],
+        "neutral": [
+          "Patch without notes",
+          "Optional side quest",
+          "Meaning loading",
+          "Random NPC",
+          "Inventory of plans",
+          "Reality ping",
+          "Daily cutscene",
+          "Just-in-case save"
+        ],
+        "negative": [
+          "Decision lag",
+          "Unprepared boss fight",
+          "Patience debuff",
+          "Broken tutorial",
+          "Fate misclick",
+          "Rewardless grind",
+          "Critical sleep debt",
+          "Respawn queue"
+        ]
+      },
+      "predictions": {
+        "positive": [
+          "One side quest will give you more experience than the main story today.",
+          "Your luck drop will not be legendary, but it will be perfectly usable.",
+          "Save before an important conversation. A pause is also a strategy.",
+          "Your inner character receives a small patience buff today.",
+          "One strange turn will reveal itself as a hidden bonus.",
+          "If the day feels like a level, finish it alive rather than flawlessly."
+        ],
+        "neutral": [
+          "Not every NPC is required to offer useful dialogue today.",
+          "If the plan fails, you may simply be on another story branch.",
+          "Do not skip today's cutscene. It may contain a hint.",
+          "Reality ping is unstable, but the connection is holding.",
+          "The tutorial is over, but you may still invent your own hints.",
+          "Today's inventory is full. Drop one unnecessary quest."
+        ],
+        "negative": [
+          "Do not enter the boss fight on an empty battery and an empty stomach.",
+          "If everything lags, do not hit the screen of life. Start with a break.",
+          "A misclick is not a failure unless you purchase extra drama for it.",
+          "Do not grind anxiety. The drop rate is terrible.",
+          "One debuff will pass faster if you stop reading its description.",
+          "Not every battle needs to be played on maximum difficulty."
+        ]
+      }
+    },
+    {
+      "key": "office",
+      "items": {
+        "positive": [
+          "Painless meeting",
+          "Approved plan",
+          "Useful email",
+          "Executive self-care coffee",
+          "Spreadsheet of clarity",
+          "Progress checkbox",
+          "Quiet deadline",
+          "Legitimate break"
+        ],
+        "neutral": [
+          "Three-minute call",
+          "Minutes of doubt",
+          "Untitled inbox item",
+          "Task marked later",
+          "Almost-ready folder",
+          "final_FINAL file",
+          "Reality stand-up",
+          "Deadline sticky note"
+        ],
+        "negative": [
+          "Urgent, no details",
+          "Last-minute revision",
+          "Reply-all email",
+          "Deadline in heels",
+          "Call instead of answer",
+          "Meaningless spreadsheet",
+          "Context-free comment",
+          "Calendar fatigue"
+        ]
+      },
+      "predictions": {
+        "positive": [
+          "One item on your list will be crossed off almost beautifully today.",
+          "The email you feared will be shorter than your internal rehearsal.",
+          "The workday will produce one small, genuine checkmark.",
+          "One conversation will go better if you do not carry the whole office into it.",
+          "You may finish the important thing instead of everything. Fate accounting approves.",
+          "Your plan can survive the day if you stop demanding heroics from it."
+        ],
+        "neutral": [
+          "An empty calendar is not necessarily a trap. It may simply be breathing room.",
+          "The phrase 'I will check' functions as protective equipment today.",
+          "Not every meeting is required to alter company history.",
+          "The 'later' folder may move slightly, but it poses no threat.",
+          "One work problem will yield to an ordinary human sentence.",
+          "If the task is vague, begin by naming the file."
+        ],
+        "negative": [
+          "Do not respond to urgency faster than you understand the request.",
+          "A last-minute revision is not entitled to steal the whole day.",
+          "If an email went to everyone, it is probably not entirely about you.",
+          "Do not take out a mortgage on a deadline. Check the paperwork first.",
+          "Calendar-colored exhaustion is still exhaustion.",
+          "If a meeting replaces a thought, request the thought in writing."
+        ]
+      }
+    },
+    {
+      "key": "school",
+      "items": {
+        "positive": [
+          "A for trying",
+          "Fresh-air recess",
+          "Notebook hint",
+          "Friendly bell",
+          "Backpack of courage",
+          "Ruler of order",
+          "Answer at the board",
+          "Drama-free homework"
+        ],
+        "neutral": [
+          "Chalk on a sleeve",
+          "Mood report card",
+          "Paragraph of doubt",
+          "Reality quiz",
+          "Bell at the wrong time",
+          "Pencil case of arguments",
+          "Schedule of plans",
+          "Draft answer"
+        ],
+        "negative": [
+          "F in panicking",
+          "Copied anxiety",
+          "Late thought",
+          "Test without a pen",
+          "Inner principal's note",
+          "Noisy hallway mind",
+          "Unlearned conclusion",
+          "Backpack of extra fears"
+        ]
+      },
+      "predictions": {
+        "positive": [
+          "Life will give you credit for effort today, even if the answer is imperfect.",
+          "One small recess will help more than one large plan.",
+          "Today's rough draft is allowed to be messy and useful.",
+          "If answering feels scary, begin with one short sentence. Partial credit applies.",
+          "Today you can earn an A for an honest attempt rather than a perfect result.",
+          "Your inner principal is briefly out of the office. Use the opportunity."
+        ],
+        "neutral": [
+          "Not every lesson will follow the schedule, but the bell will still ring.",
+          "If no answer appears, the question may have been written badly.",
+          "Reality's notebook will open to the wrong page today.",
+          "The chapter on doubt may be read selectively.",
+          "Do not hand in life's test first. Check your name and your breathing.",
+          "Sometimes the best answer at the board is 'May I think for a moment?'"
+        ],
+        "negative": [
+          "Do not fail yourself for a lesson that is not over yet.",
+          "A shouting inner principal is not automatically in charge.",
+          "Copied anxiety still does not produce the correct answer.",
+          "Do not carry fears that are not on today's timetable.",
+          "A test without a pen is solved by finding a pen, not by panicking.",
+          "One noisy hallway in your head does not cancel the exit."
+        ]
+      }
+    },
+    {
+      "key": "student",
+      "items": {
+        "positive": [
+          "Automatic pass",
+          "Inspired notes",
+          "Peace-of-mind grant",
+          "Coffee before class",
+          "Defeated deadline",
+          "Lucky exam question",
+          "Nap between classes",
+          "Surprise-free lecture"
+        ],
+        "neutral": [
+          "Background lecture",
+          "Seminar of chance",
+          "Destiny handbook",
+          "Essay in the fog",
+          "Class on floor two",
+          "Library pause",
+          "Reading list",
+          "Half-credit answer"
+        ],
+        "negative": [
+          "Miniature finals week",
+          "Midnight deadline",
+          "Untitled term paper",
+          "Anxiety exam",
+          "Minus one hour of sleep",
+          "Professor in a mood",
+          "Panic question number",
+          "Confidence resit"
+        ]
+      },
+      "predictions": {
+        "positive": [
+          "One task will turn out easier than the time you spent avoiding it.",
+          "A useful answer may arrive over coffee rather than in the textbook.",
+          "Today you will understand one thing that looked impossible yesterday.",
+          "Your effort will earn more credit than your anxiety predicted.",
+          "One deadline can be met without sacrificing your entire personality.",
+          "A small academic miracle is currently moving through the system."
+        ],
+        "neutral": [
+          "Not every lecture needs to become a life lesson.",
+          "The reading list is optimistic. Your plan may be realistic.",
+          "One half-credit answer will be more useful than a blank page.",
+          "The essay in your head needs a title before it needs a crisis.",
+          "Today's seminar of chance has no required preparation.",
+          "The library contains both knowledge and legally available silence."
+        ],
+        "negative": [
+          "Do not study panic as if it will appear on the exam.",
+          "A midnight deadline does not require a midnight identity crisis.",
+          "Sleep is part of the syllabus even when nobody lists it.",
+          "One difficult class is not your final grade as a person.",
+          "Do not confuse an unfinished paper with an unfinished future.",
+          "The professor in your head has not been granted tenure."
+        ]
+      }
+    }
+  ]
+}

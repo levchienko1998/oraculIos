@@ -1,0 +1,172 @@
+import SwiftUI
+
+struct ReceiptPaperShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY + 5))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.minX + 5, y: rect.minY),
+            control: CGPoint(x: rect.minX, y: rect.minY)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX - 5, y: rect.minY))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.maxX, y: rect.minY + 5),
+            control: CGPoint(x: rect.maxX, y: rect.minY)
+        )
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - 7))
+        var x = rect.maxX
+        var up = true
+        while x > rect.minX {
+            x = max(rect.minX, x - 9)
+            path.addLine(to: CGPoint(x: x, y: rect.maxY - (up ? 0 : 7)))
+            up.toggle()
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+struct BlankReceiptView: View {
+    let language: AppLanguage
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "receipt")
+                .font(.system(size: 38, weight: .light))
+            Text(language.text(russian: "КАССА ГОТОВА", english: "REGISTER READY"))
+                .font(.system(.headline, design: .monospaced, weight: .bold))
+            Text(language.text(
+                russian: "Нажмите красную клавишу, чтобы пробить сегодняшний чек судьбы.",
+                english: "Press the red key to print today's receipt of fate."
+            ))
+                .font(.system(.caption, design: .monospaced))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(OracleTheme.ink.opacity(0.62))
+        }
+        .foregroundStyle(OracleTheme.ink)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 50)
+        .frame(maxWidth: .infinity)
+        .background(ReceiptPaperShape().fill(OracleTheme.paper))
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct ReceiptPaperView: View {
+    let receipt: ReceiptDocument
+    let visibleLineCount: Int
+    let canceledItemIDs: Set<UUID>
+    let offers: [ReceiptOffer]
+    let acceptedOfferIDs: Set<UUID>
+    let interfaceLanguage: AppLanguage
+    let onAcceptOffer: (ReceiptOffer) -> Void
+
+    private var lines: [String] {
+        Array(receipt.textLines.prefix(max(0, visibleLineCount)))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                    receiptLine(line, index: index)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if !offers.isEmpty && visibleLineCount >= receipt.textLines.count {
+                offersView
+                    .padding(.top, 18)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 24)
+        .padding(.bottom, 28)
+        .foregroundStyle(OracleTheme.inkColor(for: receipt.kind))
+        .background(ReceiptPaperShape().fill(OracleTheme.paperColor(for: receipt.kind)))
+        .overlay(alignment: .topTrailing) {
+            if receipt.kind.isRare {
+                Text(receipt.kind.checkType(language: receipt.receiptLanguage))
+                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                    .foregroundStyle(OracleTheme.accentColor(for: receipt.kind))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 2)
+                            .stroke(OracleTheme.accentColor(for: receipt.kind), lineWidth: 2)
+                    }
+                    .rotationEffect(.degrees(-7))
+                    .padding(13)
+            }
+        }
+        .shadow(color: .black.opacity(0.28), radius: 12, y: 6)
+        .padding(.bottom, 8)
+    }
+
+    @ViewBuilder
+    private func receiptLine(_ line: String, index: Int) -> some View {
+        let item = receipt.items.first { line.contains($0.displayName.prefix(18)) }
+        let isCentered = index < 2
+        let forecastLabel = receipt.receiptLanguage.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:")
+        let isImportant = line == forecastLabel || receipt.notices.contains(line)
+        let isSeparator = line.hasPrefix("---")
+
+        Text(line.isEmpty ? " " : line)
+            .font(.system(
+                size: isImportant ? 12.5 : 11.5,
+                weight: isImportant || index == 0 ? .bold : .regular,
+                design: .monospaced
+            ))
+            .foregroundStyle(isImportant ? OracleTheme.accentColor(for: receipt.kind) : OracleTheme.inkColor(for: receipt.kind))
+            .strikethrough(item.map { canceledItemIDs.contains($0.id) } ?? false, color: OracleTheme.red)
+            .opacity(isSeparator ? 0.48 : 1)
+            .multilineTextAlignment(isCentered ? .center : .leading)
+            .frame(maxWidth: .infinity, alignment: isCentered ? .center : .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var offersView: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Rectangle()
+                .fill(OracleTheme.inkColor(for: receipt.kind).opacity(0.4))
+                .frame(height: 1)
+            Text(interfaceLanguage.text(
+                russian: "С ЭТИМ ЧЕКОМ ТАКЖЕ БЕРУТ",
+                english: "CUSTOMERS ALSO BOUGHT"
+            ))
+                .font(.system(size: 10, weight: .bold, design: .monospaced))
+            ForEach(offers) { offer in
+                Button {
+                    onAcceptOffer(offer)
+                } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(offer.displayName)
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            Text(offer.discountPercent > 0
+                                ? "\(interfaceLanguage.text(russian: "СКИДКА", english: "DISCOUNT")) \(offer.discountPercent)%"
+                                : interfaceLanguage.text(russian: "БЕЗ ЛИШНЕЙ НАЦЕНКИ", english: "NO EXTRA MARKUP")
+                            )
+                                .font(.system(size: 8.5, weight: .medium, design: .monospaced))
+                                .opacity(0.62)
+                        }
+                        Spacer(minLength: 6)
+                        Image(systemName: acceptedOfferIDs.contains(offer.id) ? "checkmark.circle.fill" : "plus.circle")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(acceptedOfferIDs.contains(offer.id) ? OracleTheme.green : OracleTheme.red)
+                    }
+                    .foregroundStyle(OracleTheme.inkColor(for: receipt.kind))
+                    .padding(10)
+                    .background(OracleTheme.inkColor(for: receipt.kind).opacity(0.055))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 3)
+                            .stroke(OracleTheme.inkColor(for: receipt.kind).opacity(0.18), lineWidth: 1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(acceptedOfferIDs.contains(offer.id))
+            }
+        }
+    }
+}

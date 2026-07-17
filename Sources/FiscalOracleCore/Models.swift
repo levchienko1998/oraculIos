@@ -1,0 +1,430 @@
+import Foundation
+
+public enum AppLanguage: String, Codable, CaseIterable, Identifiable {
+    case russian
+    case english
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .russian: "Русский"
+        case .english: "English"
+        }
+    }
+
+    public var localeIdentifier: String {
+        switch self {
+        case .russian: "ru_RU"
+        case .english: "en_US"
+        }
+    }
+
+    public func text(russian: String, english: String) -> String {
+        self == .russian ? russian : english
+    }
+}
+
+public enum Tone: String, Codable, CaseIterable {
+    case positive
+    case neutral
+    case negative
+}
+
+public struct ToneBuckets: Codable, Equatable {
+    public var positive: [String]
+    public var neutral: [String]
+    public var negative: [String]
+
+    public init(positive: [String] = [], neutral: [String] = [], negative: [String] = []) {
+        self.positive = positive
+        self.neutral = neutral
+        self.negative = negative
+    }
+
+    public var all: [String] { positive + neutral + negative }
+    public var isEmpty: Bool { all.isEmpty }
+
+    public subscript(tone: Tone) -> [String] {
+        switch tone {
+        case .positive: positive
+        case .neutral: neutral
+        case .negative: negative
+        }
+    }
+
+    public func tone(of value: String) -> Tone? {
+        Tone.allCases.first { self[$0].contains(value) }
+    }
+}
+
+public struct ContentTheme: Codable, Equatable, Identifiable {
+    public var key: String
+    public var items: ToneBuckets
+    public var predictions: ToneBuckets
+
+    public var id: String { key }
+
+    public init(key: String, items: ToneBuckets, predictions: ToneBuckets) {
+        self.key = key
+        self.items = items
+        self.predictions = predictions
+    }
+}
+
+public struct ReceiptContent: Equatable {
+    public var shops: [String]
+    public var cashiers: [String]
+    public var items: ToneBuckets
+    public var moods: [String]
+    public var predictions: ToneBuckets
+    public var themes: [ContentTheme]
+    public var rareNotes: [String]
+    public var paymentDeclinedPredictions: [String]
+    public var fateRefundPredictions: [String]
+    public var futurePredictions: [String]
+    public var serviceDocumentPredictions: [String]
+    public var classifiedPredictions: [String]
+
+    public static let fallback = ReceiptContent(
+        shops: ["Киоск случайностей", "Касса жизненных мелочей"],
+        cashiers: ["Вселенная", "Дежурная вероятность"],
+        items: ToneBuckets(
+            positive: ["Маленькая победа", "Запас доброты", "Контрольный вдох"],
+            neutral: ["Неловкий разговор", "Почти план", "Кофе как жизненная опора"],
+            negative: ["Пакет сомнений", "Скидка на драму", "Внутренний дедлайн"]
+        ),
+        moods: ["терпимо", "почти нормально", "сомнительно"],
+        predictions: ToneBuckets(
+            positive: ["Сегодня у тебя получится сделать один честный шаг вперед."],
+            neutral: ["Не ищи знак. Ты уже держишь чек."],
+            negative: ["Не покупай тревогу оптом. Сегодня достаточно одной мысли за раз."]
+        ),
+        themes: [],
+        rareNotes: ["РЕДКИЙ ЧЕК: касса моргнула первой."],
+        paymentDeclinedPredictions: ["Лишняя тревога сегодня не пройдет авторизацию."],
+        fateRefundPredictions: ["Одна старая тревога будет возвращена поставщику."],
+        futurePredictions: ["Будущее просит не делать выводы на пустой батарее."],
+        serviceDocumentPredictions: ["Факт движения вперед принят к сведению."],
+        classifiedPredictions: ["Главное уже известно. Остальное пока под грифом."]
+    )
+
+    public static let fallbackEnglish = ReceiptContent(
+        shops: ["Kiosk of Coincidences", "Everyday Wonders Checkout"],
+        cashiers: ["The Universe", "Probability on Duty"],
+        items: ToneBuckets(
+            positive: ["Small victory", "Reserve of kindness", "Steady breath"],
+            neutral: ["Awkward conversation", "Almost a plan", "Coffee as life support"],
+            negative: ["Bag of doubts", "Discount drama", "Internal deadline"]
+        ),
+        moods: ["acceptable", "almost normal", "questionable"],
+        predictions: ToneBuckets(
+            positive: ["Today you will manage one honest step forward."],
+            neutral: ["Do not look for a sign. You are already holding the receipt."],
+            negative: ["Do not buy anxiety in bulk. One thought at a time is enough today."]
+        ),
+        themes: [],
+        rareNotes: ["RARE RECEIPT: the register blinked first."],
+        paymentDeclinedPredictions: ["Unnecessary anxiety will not be authorized today."],
+        fateRefundPredictions: ["One old worry will be returned to the supplier."],
+        futurePredictions: ["The future asks you not to decide anything on an empty battery."],
+        serviceDocumentPredictions: ["Forward movement has been officially acknowledged."],
+        classifiedPredictions: ["The important part is known. Everything else remains classified."]
+    )
+
+    public static func fallback(for language: AppLanguage) -> ReceiptContent {
+        language == .russian ? .fallback : .fallbackEnglish
+    }
+
+    public func theme(containing item: String) -> ContentTheme? {
+        let canonical = item
+            .replacingOccurrences(of: "Скидка: ", with: "")
+            .replacingOccurrences(of: "Discount: ", with: "")
+        return themes.first { $0.items.all.contains(canonical) }
+    }
+
+    public func tone(ofPrediction prediction: String) -> Tone? {
+        if let tone = predictions.tone(of: prediction) { return tone }
+        for theme in themes {
+            if let tone = theme.predictions.tone(of: prediction) { return tone }
+        }
+        return nil
+    }
+}
+
+public enum ReceiptKind: String, Codable, CaseIterable, Identifiable {
+    case regular
+    case paymentDeclined
+    case fateRefund
+    case future
+    case serviceDocument
+    case classified
+
+    public var id: String { rawValue }
+    public var isRare: Bool { self != .regular }
+
+    public static var rareCases: [ReceiptKind] {
+        allCases.filter(\.isRare)
+    }
+
+    public func checkType(language: AppLanguage) -> String {
+        switch self {
+        case .regular: ""
+        case .paymentDeclined: language.text(russian: "ОТКЛОНЕНО", english: "DECLINED")
+        case .fateRefund: language.text(russian: "ВОЗВРАТ", english: "REFUND")
+        case .future: language.text(russian: "БУДУЩЕЕ", english: "FUTURE")
+        case .serviceDocument: language.text(russian: "АКТ", english: "REPORT")
+        case .classified: language.text(russian: "НЕ ДЛЯ ВАС", english: "NOT FOR YOU")
+        }
+    }
+
+    public var checkType: String { checkType(language: .russian) }
+
+    public var anomalyCode: String {
+        guard let index = Self.rareCases.firstIndex(of: self) else { return "" }
+        return String(format: "A-%02d", index + 1)
+    }
+
+    public func title(language: AppLanguage) -> String {
+        switch self {
+        case .regular: language.text(russian: "Обычный чек", english: "Regular receipt")
+        case .paymentDeclined: language.text(russian: "Оплата отклонена", english: "Payment declined")
+        case .fateRefund: language.text(russian: "Возврат судьбы", english: "Fate refund")
+        case .future: language.text(russian: "Чек из будущего", english: "Receipt from the future")
+        case .serviceDocument: language.text(russian: "Служебный документ", english: "Service document")
+        case .classified: language.text(russian: "Документ не для вас", english: "Document not for you")
+        }
+    }
+
+    public var title: String { title(language: .russian) }
+}
+
+public struct ReceiptItem: Codable, Equatable, Identifiable {
+    public var id: UUID
+    public var displayName: String
+    public var canonicalName: String
+    public var price: String
+
+    public init(id: UUID = UUID(), displayName: String, canonicalName: String? = nil, price: String) {
+        self.id = id
+        self.displayName = displayName
+        self.canonicalName = canonicalName ?? displayName
+            .replacingOccurrences(of: "Скидка: ", with: "")
+            .replacingOccurrences(of: "Discount: ", with: "")
+        self.price = price
+    }
+
+    public var receiptLine: String {
+        let shortName = String(displayName.prefix(25))
+        let padding = String(repeating: " ", count: max(1, 26 - shortName.count))
+        return "1 x \(shortName)\(padding)\(price)"
+    }
+}
+
+public struct ReceiptDocument: Codable, Equatable, Identifiable {
+    public var id: UUID
+    public var createdAt: Date
+    public var kind: ReceiptKind
+    public var isDaily: Bool
+    public var shop: String
+    public var cashier: String
+    public var number: String
+    public var dateText: String
+    public var items: [ReceiptItem]
+    public var notices: [String]
+    public var total: String
+    public var payment: String?
+    public var prediction: String
+    public var footer: String
+    public var language: AppLanguage?
+
+    public init(
+        id: UUID = UUID(),
+        createdAt: Date,
+        kind: ReceiptKind,
+        isDaily: Bool,
+        shop: String,
+        cashier: String,
+        number: String,
+        dateText: String,
+        items: [ReceiptItem],
+        notices: [String],
+        total: String,
+        payment: String?,
+        prediction: String,
+        footer: String,
+        language: AppLanguage = .russian
+    ) {
+        self.id = id
+        self.createdAt = createdAt
+        self.kind = kind
+        self.isDaily = isDaily
+        self.shop = shop
+        self.cashier = cashier
+        self.number = number
+        self.dateText = dateText
+        self.items = items
+        self.notices = notices
+        self.total = total
+        self.payment = payment
+        self.prediction = prediction
+        self.footer = footer
+        self.language = language
+    }
+
+    public var receiptLanguage: AppLanguage { language ?? .russian }
+
+    public var typeLabel: String {
+        if kind.isRare { return kind.checkType(language: receiptLanguage) }
+        return isDaily
+            ? receiptLanguage.text(russian: "ДЕНЬ", english: "DAILY")
+            : receiptLanguage.text(russian: "БОНУС", english: "BONUS")
+    }
+
+    public var textLines: [String] {
+        let language = receiptLanguage
+        var lines = [
+            language.text(russian: "ООО \"Случайность и Партнеры\"", english: "CHANCE & PARTNERS LLC"),
+            shop,
+            "\(language.text(russian: "Кассир", english: "Cashier")): \(cashier)",
+            "\(language.text(russian: "ЧЕК N", english: "RECEIPT No.")) \(number) / \(typeLabel)",
+            "\(language.text(russian: "Дата", english: "Date")): \(dateText)",
+            "------------------------------"
+        ]
+        lines.append(contentsOf: items.map(\.receiptLine))
+        lines.append("------------------------------")
+        lines.append(contentsOf: notices)
+        lines.append("\(language.text(russian: "ИТОГО", english: "TOTAL")): \(total)")
+        if let payment {
+            lines.append("\(language.text(russian: "ОПЛАТА", english: "PAYMENT")): \(payment)")
+        }
+        lines.append("")
+        lines.append(language.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:"))
+        lines.append(prediction)
+        lines.append("")
+        lines.append(footer)
+        return lines
+    }
+
+    public var plainText: String { textLines.joined(separator: "\n") }
+}
+
+public enum PrintSpeed: String, Codable, CaseIterable, Identifiable {
+    case slow
+    case normal
+    case instant
+
+    public var id: String { rawValue }
+    public var title: String {
+        title(language: .russian)
+    }
+
+    public func title(language: AppLanguage) -> String {
+        switch self {
+        case .slow: language.text(russian: "МЕДЛЕННО", english: "SLOW")
+        case .normal: language.text(russian: "ОБЫЧНО", english: "NORMAL")
+        case .instant: language.text(russian: "СРАЗУ", english: "INSTANT")
+        }
+    }
+}
+
+public struct TerminalSettings: Codable, Equatable {
+    public var vibrationEnabled = true
+    public var showOffers = true
+    public var reduceMotion = false
+    public var printSpeed: PrintSpeed = .normal
+    public var language: AppLanguage?
+
+    public init() {}
+
+    public var selectedLanguage: AppLanguage {
+        get { language ?? .russian }
+        set { language = newValue }
+    }
+}
+
+public struct AnomalyProgress: Codable, Equatable {
+    public var count: Int
+    public var lastDate: String
+
+    public init(count: Int = 0, lastDate: String = "") {
+        self.count = count
+        self.lastDate = lastDate
+    }
+}
+
+public struct OracleProfile: Codable, Equatable {
+    public var settings = TerminalSettings()
+    public var history: [ReceiptDocument] = []
+    public var lastDailyKey: String?
+    public var lastDailyReceiptID: UUID?
+    public var recentItems: [String] = []
+    public var returnedItems: [String] = []
+    public var likedItems: [String] = []
+    public var recentThemes: [String] = []
+    public var recentPredictions: [String] = []
+    public var recentRareKinds: [String] = []
+    public var recentRarePredictions: [String: [String]] = [:]
+    public var dailyReceiptCount = 0
+    public var extraReceiptCount = 0
+    public var rareReceiptCount = 0
+    public var shareCount = 0
+    public var rareShareCount = 0
+    public var generatedToneCounts: [String: Int] = [:]
+    public var sharedToneCounts: [String: Int] = [:]
+    public var themeScores: [String: Int] = [:]
+    public var anomalies: [String: AnomalyProgress] = [:]
+
+    public init() {}
+
+    public mutating func remember(
+        _ value: String,
+        at keyPath: WritableKeyPath<OracleProfile, [String]>,
+        limit: Int
+    ) {
+        guard !value.isEmpty, limit > 0 else { return }
+        var values = self[keyPath: keyPath]
+        values.removeAll { $0 == value }
+        values.insert(value, at: 0)
+        self[keyPath: keyPath] = Array(values.prefix(limit))
+    }
+
+    public mutating func addToHistory(_ receipt: ReceiptDocument) {
+        history.removeAll { $0.id == receipt.id }
+        history.insert(receipt, at: 0)
+        history = Array(history.prefix(25))
+    }
+
+    public func anomaly(for kind: ReceiptKind) -> AnomalyProgress {
+        anomalies[kind.rawValue] ?? AnomalyProgress()
+    }
+}
+
+public struct ReceiptOffer: Equatable, Identifiable {
+    public var id = UUID()
+    public var displayName: String
+    public var canonicalName: String
+    public var themeKey: String
+    public var discountPercent: Int
+
+    public init(displayName: String, canonicalName: String, themeKey: String, discountPercent: Int) {
+        self.displayName = displayName
+        self.canonicalName = canonicalName
+        self.themeKey = themeKey
+        self.discountPercent = discountPercent
+    }
+}
+
+public enum ReceiptDates {
+    public static func dayKey(_ date: Date, calendar: Calendar = .current) -> String {
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
+    }
+
+    public static func receiptDate(_ date: Date, language: AppLanguage = .russian) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: language.localeIdentifier)
+        formatter.dateFormat = language == .russian ? "dd.MM.yyyy HH:mm" : "MM/dd/yyyy h:mm a"
+        return formatter.string(from: date)
+    }
+}
