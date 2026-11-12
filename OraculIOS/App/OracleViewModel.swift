@@ -15,8 +15,11 @@ final class OracleViewModel: ObservableObject {
     @Published var isPrinting = false
     @Published var offers: [ReceiptOffer] = []
     @Published var acceptedOfferIDs: Set<UUID> = []
-    @Published var canceledItemIDs: Set<UUID> = []
+    @Published private(set) var currentDayKey = ReceiptDates.dayKey(Date())
     @Published var message: AppMessage?
+
+    var canceledItemIDs: Set<UUID> { currentReceipt?.canceledItemIDs ?? [] }
+    var hasPrintedToday: Bool { profile.lastDailyKey == currentDayKey }
 
     private let repository: ProfileRepository
     private var generator: ReceiptGenerator
@@ -42,7 +45,12 @@ final class OracleViewModel: ObservableObject {
            let saved = profile.history.first(where: { $0.id == id }) {
             currentReceipt = saved
             visibleLineCount = saved.textLines.count
-            offers = generator.makeOffers(for: saved, profile: profile, random: &random)
+            offers = profile.settings.showOffers
+                ? generator.makeOffers(for: saved, profile: profile, random: &random)
+                : []
+        } else if profile.lastDailyKey == today, let latest = profile.history.first {
+            // Older versions may have evicted today's receipt. Keep the terminal usable.
+            openArchivedReceipt(latest)
         }
 
         #if DEBUG
@@ -64,7 +72,13 @@ final class OracleViewModel: ObservableObject {
         guard !isPrinting else { return }
         let now = Date()
         let today = ReceiptDates.dayKey(now)
+        currentDayKey = today
         guard profile.lastDailyKey != today else {
+            if let id = profile.lastDailyReceiptID,
+               let saved = profile.history.first(where: { $0.id == id }) {
+                openArchivedReceipt(saved)
+                return
+            }
             let language = profile.settings.selectedLanguage
             message = AppMessage(
                 title: language.text(russian: "ЧЕК УЖЕ ПРОБИТ", english: "RECEIPT ALREADY PRINTED"),
@@ -95,7 +109,6 @@ final class OracleViewModel: ObservableObject {
         repository.save(profile)
         offers = []
         acceptedOfferIDs = []
-        canceledItemIDs = []
         isPrinting = true
         visibleLineCount = profile.settings.printSpeed == .instant ? receipt.textLines.count : 0
         haptic(.medium)
@@ -132,20 +145,27 @@ final class OracleViewModel: ObservableObject {
 
     func openArchivedReceipt(_ receipt: ReceiptDocument) {
         printingTask?.cancel()
-        currentReceipt = receipt
-        visibleLineCount = receipt.textLines.count
+        let saved = profile.history.first(where: { $0.id == receipt.id }) ?? receipt
+        currentReceipt = saved
+        visibleLineCount = saved.textLines.count
         isPrinting = false
-        canceledItemIDs = []
         acceptedOfferIDs = []
         offers = profile.settings.showOffers
-            ? generator.makeOffers(for: receipt, profile: profile, random: &random)
+            ? generator.makeOffers(for: saved, profile: profile, random: &random)
             : []
     }
 
     func cancel(_ item: ReceiptItem) {
-        guard let receipt = currentReceipt else { return }
-        generator.recordCanceledItem(item, receipt: receipt, profile: &profile)
-        canceledItemIDs.insert(item.id)
+        guard !isPrinting, var receipt = currentReceipt,
+              receipt.items.contains(where: { $0.id == item.id }),
+              !receipt.canceledItemIDs.contains(item.id) else { return }
+        let content = (try? ReceiptContent.load(language: receipt.receiptLanguage))
+            ?? .fallback(for: receipt.receiptLanguage)
+        ReceiptGenerator(content: content, language: receipt.receiptLanguage)
+            .recordCanceledItem(item, receipt: receipt, profile: &profile)
+        receipt.canceledItemIDs.insert(item.id)
+        profile.updateReceipt(receipt)
+        currentReceipt = receipt
         repository.save(profile)
         haptic(.rigid)
         let language = profile.settings.selectedLanguage
@@ -170,6 +190,19 @@ final class OracleViewModel: ObservableObject {
         generator.recordShare(of: receipt, profile: &profile)
         repository.save(profile)
         haptic(.light)
+    }
+
+    func toggleFavorite(_ receipt: ReceiptDocument) {
+        guard var saved = profile.history.first(where: { $0.id == receipt.id }) else { return }
+        saved.isFavorite.toggle()
+        profile.updateReceipt(saved)
+        if currentReceipt?.id == saved.id { currentReceipt = saved }
+        repository.save(profile)
+        haptic(.light)
+    }
+
+    func refreshDay(now: Date = Date()) {
+        currentDayKey = ReceiptDates.dayKey(now)
     }
 
     func saveSettings() {
@@ -230,7 +263,6 @@ final class OracleViewModel: ObservableObject {
         currentReceipt = nil
         visibleLineCount = 0
         offers = []
-        canceledItemIDs = []
         acceptedOfferIDs = []
         isPrinting = false
         repository.save(profile)

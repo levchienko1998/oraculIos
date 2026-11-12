@@ -56,7 +56,6 @@ struct BlankReceiptView: View {
 struct ReceiptPaperView: View {
     let receipt: ReceiptDocument
     let visibleLineCount: Int
-    let canceledItemIDs: Set<UUID>
     let offers: [ReceiptOffer]
     let acceptedOfferIDs: Set<UUID>
     let interfaceLanguage: AppLanguage
@@ -106,7 +105,6 @@ struct ReceiptPaperView: View {
 
     @ViewBuilder
     private func receiptLine(_ line: String, index: Int) -> some View {
-        let item = receipt.items.first { line.contains($0.displayName.prefix(18)) }
         let isCentered = index < 2
         let forecastLabel = receipt.receiptLanguage.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:")
         let isImportant = line == forecastLabel || receipt.notices.contains(line)
@@ -119,7 +117,10 @@ struct ReceiptPaperView: View {
                 design: .monospaced
             ))
             .foregroundStyle(isImportant ? OracleTheme.accentColor(for: receipt.kind) : OracleTheme.inkColor(for: receipt.kind))
-            .strikethrough(item.map { canceledItemIDs.contains($0.id) } ?? false, color: OracleTheme.red)
+            .strikethrough(receipt.isCanceledLine(at: index), color: OracleTheme.red)
+            .accessibilityLabel(receipt.isCanceledLine(at: index)
+                ? "\(receipt.receiptLanguage.text(russian: "Отменено", english: "Canceled")): \(line)"
+                : line)
             .opacity(isSeparator ? 0.48 : 1)
             .multilineTextAlignment(isCentered ? .center : .leading)
             .frame(maxWidth: .infinity, alignment: isCentered ? .center : .leading)

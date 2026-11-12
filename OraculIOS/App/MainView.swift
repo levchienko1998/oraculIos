@@ -14,6 +14,7 @@ struct SharePayload: Identifiable {
 }
 
 struct MainView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel = OracleViewModel()
     @State private var presentedSheet: PresentedSheet?
     @State private var sharePayload: SharePayload?
@@ -49,7 +50,6 @@ struct MainView: View {
                                 ReceiptPaperView(
                                     receipt: receipt,
                                     visibleLineCount: viewModel.visibleLineCount,
-                                    canceledItemIDs: viewModel.canceledItemIDs,
                                     offers: viewModel.offers,
                                     acceptedOfferIDs: viewModel.acceptedOfferIDs,
                                     interfaceLanguage: language,
@@ -77,17 +77,17 @@ struct MainView: View {
                     }
                 }
 
-                if viewModel.currentReceipt == nil {
+                if viewModel.currentReceipt == nil || !viewModel.hasPrintedToday {
                     dailyButton
-                } else {
-                    terminalActions
                 }
+                terminalActions
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 10)
         }
         .animation(.easeInOut(duration: 0.18), value: viewModel.isPrinting)
         .onAppear {
+            viewModel.refreshDay()
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-demo-settings") {
                 presentedSheet = .settings
@@ -95,6 +95,15 @@ struct MainView: View {
                 presentedSheet = .archive
             }
             #endif
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { viewModel.refreshDay() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            viewModel.refreshDay()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            viewModel.refreshDay()
         }
         .alert(item: $viewModel.message) { message in
             Alert(
@@ -107,7 +116,7 @@ struct MainView: View {
             switch sheet {
             case .archive:
                 ArchiveView(
-                    profile: viewModel.profile,
+                    viewModel: viewModel,
                     language: language,
                     onOpen: { receipt in
                         viewModel.openArchivedReceipt(receipt)
@@ -146,6 +155,34 @@ struct MainView: View {
             }
             .buttonStyle(TerminalKeyStyle(color: Color(red: 49 / 255, green: 48 / 255, blue: 44 / 255), foreground: OracleTheme.yellow))
             .accessibilityLabel(language.text(russian: "Архив чеков", english: "Receipt archive"))
+
+            Spacer()
+
+            Button {
+                viewModel.printDailyReceipt()
+            } label: {
+                Image(systemName: "calendar")
+                    .font(.system(size: 17, weight: .bold))
+                    .frame(width: 44, height: 42)
+            }
+            .buttonStyle(TerminalKeyStyle(color: OracleTheme.panel, foreground: OracleTheme.yellow))
+            .disabled(viewModel.isPrinting)
+            .accessibilityLabel(language.text(russian: "Чек дня", english: "Daily receipt"))
+
+            if let receipt = viewModel.currentReceipt {
+                Button {
+                    viewModel.toggleFavorite(receipt)
+                } label: {
+                    Image(systemName: receipt.isFavorite ? "star.fill" : "star")
+                        .font(.system(size: 17, weight: .bold))
+                        .frame(width: 44, height: 42)
+                }
+                .buttonStyle(TerminalKeyStyle(color: OracleTheme.panel, foreground: OracleTheme.yellow))
+                .disabled(viewModel.isPrinting)
+                .accessibilityLabel(receipt.isFavorite
+                    ? language.text(russian: "Убрать из избранного", english: "Remove from favorites")
+                    : language.text(russian: "Добавить в избранное", english: "Add to favorites"))
+            }
 
             Spacer()
 
@@ -204,6 +241,7 @@ struct MainView: View {
             ) {
                 presentedSheet = .cancel
             }
+            .disabled(viewModel.currentReceipt == nil)
 
             actionButton(
                 icon: "square.and.arrow.up",
@@ -213,6 +251,7 @@ struct MainView: View {
             ) {
                 if let receipt = viewModel.currentReceipt { share(receipt) }
             }
+            .disabled(viewModel.currentReceipt == nil)
 
             actionButton(
                 icon: "plus",
@@ -250,9 +289,10 @@ struct MainView: View {
     }
 
     private func makeSharePayload(_ receipt: ReceiptDocument) -> SharePayload {
-        viewModel.recordShare(of: receipt)
-        let image = ReceiptImageRenderer.render(receipt)
-        return SharePayload(items: [image, receipt.plainText])
+        let saved = viewModel.profile.history.first(where: { $0.id == receipt.id }) ?? receipt
+        viewModel.recordShare(of: saved)
+        let image = ReceiptImageRenderer.render(saved)
+        return SharePayload(items: [image, saved.plainText])
     }
 }
 

@@ -1,13 +1,21 @@
 import SwiftUI
 
 struct ArchiveView: View {
-    let profile: OracleProfile
+    @ObservedObject var viewModel: OracleViewModel
     let language: AppLanguage
     let onOpen: (ReceiptDocument) -> Void
     let onShare: (ReceiptDocument) -> SharePayload
 
     @Environment(\.dismiss) private var dismiss
     @State private var sharePayload: SharePayload?
+    @State private var query = ""
+    @State private var favoritesOnly = false
+    @State private var rareOnly = false
+
+    private var profile: OracleProfile { viewModel.profile }
+    private var receipts: [ReceiptDocument] {
+        profile.archiveReceipts(query: query, favoritesOnly: favoritesOnly, rareOnly: rareOnly)
+    }
 
     var body: some View {
         NavigationStack {
@@ -15,11 +23,16 @@ struct ArchiveView: View {
                 OracleTheme.background.ignoresSafeArea()
                 ScrollView {
                     LazyVStack(spacing: 12) {
-                        anomalyRegistry
+                        archiveFilters
+                        if query.isEmpty && !favoritesOnly && !rareOnly {
+                            anomalyRegistry
+                        }
                         if profile.history.isEmpty {
                             emptyArchive
+                        } else if receipts.isEmpty {
+                            noResults
                         } else {
-                            ForEach(profile.history) { receipt in
+                            ForEach(receipts) { receipt in
                                 archiveCard(receipt)
                             }
                         }
@@ -29,6 +42,7 @@ struct ArchiveView: View {
             }
             .navigationTitle(language.text(russian: "АРХИВ ЧЕКОВ", english: "RECEIPT ARCHIVE"))
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query, prompt: language.text(russian: "Номер, дата или текст чека", english: "Number, date or receipt text"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(language.text(russian: "ГОТОВО", english: "DONE")) { dismiss() }
@@ -40,6 +54,70 @@ struct ArchiveView: View {
         .sheet(item: $sharePayload) { payload in
             ShareSheet(items: payload.items)
         }
+    }
+
+    private var archiveFilters: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                filterButton(
+                    language.text(russian: "ИЗБРАННОЕ", english: "FAVORITES"),
+                    icon: "star.fill", isOn: $favoritesOnly
+                )
+                filterButton(
+                    language.text(russian: "РЕДКИЕ", english: "RARE"),
+                    icon: "sparkles", isOn: $rareOnly
+                )
+            }
+            Text(language.text(
+                russian: "ПОКАЗАНО \(receipts.count) ИЗ \(profile.history.count) · БЕЗ АВТОУДАЛЕНИЯ",
+                english: "SHOWING \(receipts.count) OF \(profile.history.count) · NO AUTO-DELETION"
+            ))
+            .font(.system(size: 9, weight: .medium, design: .monospaced))
+            .foregroundStyle(OracleTheme.muted)
+        }
+    }
+
+    private func filterButton(_ title: String, icon: String, isOn: Binding<Bool>) -> some View {
+        Button { isOn.wrappedValue.toggle() } label: {
+            Label(title, systemImage: icon)
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .frame(maxWidth: .infinity)
+                .frame(height: 44)
+        }
+        .buttonStyle(TerminalKeyStyle(
+            color: isOn.wrappedValue ? OracleTheme.yellow : OracleTheme.panel,
+            foreground: isOn.wrappedValue ? OracleTheme.ink : .white
+        ))
+        .accessibilityValue(isOn.wrappedValue
+            ? language.text(russian: "Включено", english: "On")
+            : language.text(russian: "Выключено", english: "Off"))
+    }
+
+    private var noResults: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .font(.title)
+            Text(language.text(russian: "ЧЕКИ НЕ НАЙДЕНЫ", english: "NO MATCHING RECEIPTS"))
+                .font(.system(.headline, design: .monospaced))
+            Text(language.text(
+                russian: "Измените запрос или отключите фильтры.",
+                english: "Try another search or turn off the filters."
+            ))
+            .font(.system(.caption, design: .monospaced))
+            Button(language.text(russian: "СБРОСИТЬ ПОИСК И ФИЛЬТРЫ", english: "RESET SEARCH AND FILTERS")) {
+                query = ""
+                favoritesOnly = false
+                rareOnly = false
+            }
+            .font(.system(.caption, design: .monospaced, weight: .bold))
+            .foregroundStyle(OracleTheme.red)
+            .padding(.vertical, 10)
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(OracleTheme.ink)
+        .frame(maxWidth: .infinity)
+        .padding(24)
+        .background(ReceiptPaperShape().fill(OracleTheme.paper))
     }
 
     private var anomalyRegistry: some View {
@@ -160,16 +238,31 @@ struct ArchiveView: View {
                     Label(language.text(russian: "ОТКРЫТЬ", english: "OPEN"), systemImage: "receipt")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 38)
+                        .frame(height: 44)
                 }
                 .buttonStyle(TerminalKeyStyle(color: OracleTheme.green))
+
+                Button {
+                    viewModel.toggleFavorite(receipt)
+                } label: {
+                    Image(systemName: receipt.isFavorite ? "star.fill" : "star")
+                        .font(.system(size: 17, weight: .bold))
+                        .frame(width: 46, height: 44)
+                }
+                .buttonStyle(TerminalKeyStyle(
+                    color: receipt.isFavorite ? OracleTheme.yellow : OracleTheme.panel,
+                    foreground: receipt.isFavorite ? OracleTheme.ink : .white
+                ))
+                .accessibilityLabel(receipt.isFavorite
+                    ? language.text(russian: "Убрать из избранного", english: "Remove from favorites")
+                    : language.text(russian: "Добавить в избранное", english: "Add to favorites"))
 
                 Button {
                     sharePayload = onShare(receipt)
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 15, weight: .bold))
-                        .frame(width: 46, height: 38)
+                        .frame(width: 46, height: 44)
                 }
                 .buttonStyle(TerminalKeyStyle(color: OracleTheme.yellow, foreground: OracleTheme.ink))
                 .accessibilityLabel(language.text(russian: "Поделиться чеком", english: "Share receipt"))

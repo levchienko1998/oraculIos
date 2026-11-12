@@ -237,6 +237,8 @@ public struct ReceiptDocument: Codable, Equatable, Identifiable {
     public var prediction: String
     public var footer: String
     public var language: AppLanguage?
+    public var favorite: Bool?
+    public var cancellationIDs: [UUID]?
 
     public init(
         id: UUID = UUID(),
@@ -253,7 +255,9 @@ public struct ReceiptDocument: Codable, Equatable, Identifiable {
         payment: String?,
         prediction: String,
         footer: String,
-        language: AppLanguage = .russian
+        language: AppLanguage = .russian,
+        isFavorite: Bool = false,
+        canceledItemIDs: Set<UUID> = []
     ) {
         self.id = id
         self.createdAt = createdAt
@@ -270,9 +274,33 @@ public struct ReceiptDocument: Codable, Equatable, Identifiable {
         self.prediction = prediction
         self.footer = footer
         self.language = language
+        self.favorite = isFavorite ? true : nil
+        self.cancellationIDs = canceledItemIDs.isEmpty
+            ? nil
+            : canceledItemIDs.sorted { $0.uuidString < $1.uuidString }
     }
 
     public var receiptLanguage: AppLanguage { language ?? .russian }
+
+    public var isFavorite: Bool {
+        get { favorite ?? false }
+        set { favorite = newValue ? true : nil }
+    }
+
+    public var canceledItemIDs: Set<UUID> {
+        get { Set(cancellationIDs ?? []) }
+        set {
+            cancellationIDs = newValue.isEmpty
+                ? nil
+                : newValue.sorted { $0.uuidString < $1.uuidString }
+        }
+    }
+
+    public func isCanceledLine(at index: Int) -> Bool {
+        let itemIndex = index - 6
+        guard items.indices.contains(itemIndex) else { return false }
+        return canceledItemIDs.contains(items[itemIndex].id)
+    }
 
     public var typeLabel: String {
         if kind.isRare { return kind.checkType(language: receiptLanguage) }
@@ -306,7 +334,12 @@ public struct ReceiptDocument: Codable, Equatable, Identifiable {
         return lines
     }
 
-    public var plainText: String { textLines.joined(separator: "\n") }
+    public var plainText: String {
+        let canceledLabel = receiptLanguage.text(russian: "[ОТМЕНЕНО]", english: "[CANCELED]")
+        return textLines.enumerated().map { index, line in
+            isCanceledLine(at: index) ? "\(canceledLabel) \(line)" : line
+        }.joined(separator: "\n")
+    }
 }
 
 public enum PrintSpeed: String, Codable, CaseIterable, Identifiable {
@@ -390,9 +423,51 @@ public struct OracleProfile: Codable, Equatable {
     }
 
     public mutating func addToHistory(_ receipt: ReceiptDocument) {
-        history.removeAll { $0.id == receipt.id }
-        history.insert(receipt, at: 0)
-        history = Array(history.prefix(25))
+        if history.contains(where: { $0.id == receipt.id }) {
+            updateReceipt(receipt)
+        } else {
+            history.insert(receipt, at: 0)
+        }
+    }
+
+    public mutating func updateReceipt(_ receipt: ReceiptDocument) {
+        guard let index = history.firstIndex(where: { $0.id == receipt.id }) else { return }
+        history[index] = receipt
+    }
+
+    public mutating func toggleFavorite(receiptID: UUID) {
+        guard let index = history.firstIndex(where: { $0.id == receiptID }) else { return }
+        history[index].isFavorite.toggle()
+    }
+
+    public func archiveReceipts(
+        query: String = "",
+        favoritesOnly: Bool = false,
+        rareOnly: Bool = false
+    ) -> [ReceiptDocument] {
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return history.filter { receipt in
+            guard !favoritesOnly || receipt.isFavorite,
+                  !rareOnly || receipt.kind.isRare else { return false }
+            guard !trimmedQuery.isEmpty else { return true }
+            let fields = [
+                receipt.number,
+                receipt.shop,
+                receipt.cashier,
+                receipt.prediction,
+                receipt.dateText,
+                ReceiptDates.dayKey(receipt.createdAt),
+                receipt.kind.rawValue,
+                receipt.typeLabel,
+                receipt.plainText
+            ] + receipt.items.flatMap { [$0.displayName, $0.canonicalName] }
+                + AppLanguage.allCases.flatMap {
+                    [receipt.kind.title(language: $0), receipt.kind.checkType(language: $0)]
+                }
+            return fields.contains {
+                $0.range(of: trimmedQuery, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+            }
+        }
     }
 
     public func anomaly(for kind: ReceiptKind) -> AnomalyProgress {

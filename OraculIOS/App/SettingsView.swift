@@ -67,8 +67,8 @@ struct SettingsView: View {
                 Alert(
                     title: Text(language.text(russian: "ОЧИСТКА КАССЫ", english: "CLEAR REGISTER")),
                     message: Text(language.text(
-                        russian: "Удалить все сохраненные чеки и прогресс реестра аномалий? Отменить эту операцию нельзя.",
-                        english: "Delete every saved receipt and all anomaly progress? This cannot be undone."
+                        russian: "Удалить все сохраненные чеки, включая избранное, и прогресс реестра аномалий? Отменить эту операцию нельзя.",
+                        english: "Delete every saved receipt, including favorites, and all anomaly progress? This cannot be undone."
                     )),
                     primaryButton: .destructive(Text(language.text(russian: "ОЧИСТИТЬ", english: "CLEAR"))) {
                         viewModel.clearArchive()

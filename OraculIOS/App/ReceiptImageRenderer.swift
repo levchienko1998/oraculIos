@@ -48,11 +48,15 @@ enum ReceiptImageRenderer {
                 paragraph.alignment = index < 2 ? .center : .left
                 paragraph.lineBreakMode = .byWordWrapping
                 let color = important ? accentColor(for: receipt.kind) : inkColor(for: receipt.kind)
-                let attributes: [NSAttributedString.Key: Any] = [
+                var attributes: [NSAttributedString.Key: Any] = [
                     .font: font,
                     .foregroundColor: color,
                     .paragraphStyle: paragraph
                 ]
+                if receipt.isCanceledLine(at: index) {
+                    attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+                    attributes[.strikethroughColor] = UIColor(red: 199 / 255, green: 61 / 255, blue: 50 / 255, alpha: 1)
+                }
                 let height = measured[index]
                 if !line.isEmpty {
                     (line as NSString).draw(
