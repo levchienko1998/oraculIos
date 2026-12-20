@@ -32,6 +32,18 @@ public struct ReceiptGenerator {
     public let language: AppLanguage
 
     private var declineReasons: [String] {
+        if language == .ukrainian {
+            return [
+                "диван уже авторизовано",
+                "внутрішній ліміт драматизму вичерпано",
+                "операція потребує менше героїзму",
+                "баланс тривоги тимчасово від'ємний",
+                "система не знайшла підтвердження паніці",
+                "користувач надто давно не їв",
+                "термін дії сумнівів минув",
+                "операція здається важливішою, ніж є насправді"
+            ]
+        }
         if language == .english {
             return [
                 "the couch has already been authorized",
@@ -57,6 +69,16 @@ public struct ReceiptGenerator {
     }
 
     private var serviceActs: [String] {
+        if language == .ukrainian {
+            return [
+                "рух уперед зафіксовано",
+                "чесну спробу прийнято",
+                "право на паузу надано",
+                "здоровий глузд знайдено",
+                "зайвий поспіх списано",
+                "малу перемогу зараховано"
+            ]
+        }
         if language == .english {
             return [
                 "forward movement recorded",
@@ -78,6 +100,16 @@ public struct ReceiptGenerator {
     }
 
     private var classifiedLines: [String] {
+        if language == .ukrainian {
+            return [
+                "[ДАНІ ПРИХОВАНО]",
+                "Пункт із закритого плану",
+                "Подія без допуску",
+                "Дані про вдалий фінал",
+                "Таємна випадковість",
+                "[РЯДОК ВИЛУЧЕНО]"
+            ]
+        }
         if language == .english {
             return [
                 "[DATA REDACTED]",
@@ -115,7 +147,7 @@ public struct ReceiptGenerator {
         let cashier = pick(
             content.cashiers,
             random: &random,
-            fallback: language.text(russian: "Вселенная", english: "The Universe")
+            fallback: language.text(russian: "Вселенная", english: "The Universe", ukrainian: "Всесвіт")
         )
         let document: ReceiptDocument
 
@@ -131,7 +163,7 @@ public struct ReceiptGenerator {
                 shop: pick(
                     content.shops,
                     random: &random,
-                    fallback: language.text(russian: "Киоск случайностей", english: "Kiosk of Coincidences")
+                    fallback: language.text(russian: "Киоск случайностей", english: "Kiosk of Coincidences", ukrainian: "Кіоск випадковостей")
                 ),
                 cashier: cashier,
                 number: number,
@@ -141,13 +173,13 @@ public struct ReceiptGenerator {
                 total: pick(
                     content.moods,
                     random: &random,
-                    fallback: language.text(russian: "терпимо", english: "acceptable")
+                    fallback: language.text(russian: "терпимо", english: "acceptable", ukrainian: "терпимо")
                 ),
-                payment: language.text(russian: "принято без понимания", english: "accepted without understanding"),
+                payment: language.text(russian: "принято без понимания", english: "accepted without understanding", ukrainian: "прийнято без розуміння"),
                 prediction: pickedPrediction.text,
                 footer: language.text(
                     russian: "Спасибо, что выбрали случайность.",
-                    english: "Thank you for choosing chance."
+                    english: "Thank you for choosing chance.", ukrainian: "Дякуємо, що обрали випадковість."
                 ),
                 language: language
             )
@@ -158,27 +190,27 @@ public struct ReceiptGenerator {
             let reason = pick(
                 declineReasons,
                 random: &random,
-                fallback: language.text(russian: "касса передумала", english: "the register changed its mind")
+                fallback: language.text(russian: "касса передумала", english: "the register changed its mind", ukrainian: "каса передумала")
             )
             document = ReceiptDocument(
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Терминал отказанных операций", english: "Declined Transactions Terminal"),
+                shop: language.text(russian: "Терминал отказанных операций", english: "Declined Transactions Terminal", ukrainian: "Термінал відхилених операцій"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(now, language: language),
                 items: pickItems(count: count, probeTheme: probeTheme, profile: &profile, random: &random),
                 notices: [
-                    language.text(russian: "ОПЛАТА ОТКЛОНЕНА", english: "PAYMENT DECLINED"),
-                    "\(language.text(russian: "ПРИЧИНА", english: "REASON")): \(reason)"
+                    language.text(russian: "ОПЛАТА ОТКЛОНЕНА", english: "PAYMENT DECLINED", ukrainian: "ОПЛАТУ ВІДХИЛЕНО"),
+                    "\(language.text(russian: "ПРИЧИНА", english: "REASON", ukrainian: "ПРИЧИНА")): \(reason)"
                 ],
-                total: language.text(russian: "действие не требуется", english: "no action required"),
+                total: language.text(russian: "действие не требуется", english: "no action required", ukrainian: "дія не потрібна"),
                 payment: nil,
                 prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
                 footer: language.text(
                     russian: "Спасибо, что не оплатили лишнее.",
-                    english: "Thank you for not paying for the unnecessary."
+                    english: "Thank you for not paying for the unnecessary.", ukrainian: "Дякуємо, що не оплатили зайве."
                 ),
                 language: language
             )
@@ -190,16 +222,16 @@ public struct ReceiptGenerator {
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Отдел возврата судьбы", english: "Fate Returns Department"),
+                shop: language.text(russian: "Отдел возврата судьбы", english: "Fate Returns Department", ukrainian: "Відділ повернення долі"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(now, language: language),
                 items: pickItems(count: count, probeTheme: probeTheme, profile: &profile, price: "-0.00", random: &random),
-                notices: [language.text(russian: "ВОЗВРАТ СУДЬБЫ", english: "FATE REFUND")],
-                total: language.text(russian: "тревога возвращена поставщику", english: "anxiety returned to supplier"),
-                payment: language.text(russian: "аннулировано без объяснений", english: "voided without explanation"),
+                notices: [language.text(russian: "ВОЗВРАТ СУДЬБЫ", english: "FATE REFUND", ukrainian: "ПОВЕРНЕННЯ ДОЛІ")],
+                total: language.text(russian: "тревога возвращена поставщику", english: "anxiety returned to supplier", ukrainian: "тривогу повернуто постачальнику"),
+                payment: language.text(russian: "аннулировано без объяснений", english: "voided without explanation", ukrainian: "анульовано без пояснень"),
                 prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
-                footer: language.text(russian: "Спасибо, что сохранили чек.", english: "Thank you for keeping the receipt."),
+                footer: language.text(russian: "Спасибо, что сохранили чек.", english: "Thank you for keeping the receipt.", ukrainian: "Дякуємо, що зберегли чек."),
                 language: language
             )
             recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
@@ -214,24 +246,24 @@ public struct ReceiptGenerator {
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Касса из будущего", english: "Checkout from the Future"),
+                shop: language.text(russian: "Касса из будущего", english: "Checkout from the Future", ukrainian: "Каса з майбутнього"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(futureDate, language: language),
                 items: pickItems(count: 4, probeTheme: probeTheme, profile: &profile, random: &random),
                 notices: [
-                    language.text(russian: "ЧЕК ИЗ БУДУЩЕГО", english: "RECEIPT FROM THE FUTURE"),
+                    language.text(russian: "ЧЕК ИЗ БУДУЩЕГО", english: "RECEIPT FROM THE FUTURE", ukrainian: "ЧЕК ІЗ МАЙБУТНЬОГО"),
                     language.text(
                         russian: "ПОМЕТКА: документ прибыл раньше владельца",
-                        english: "NOTE: document arrived before its owner"
+                        english: "NOTE: document arrived before its owner", ukrainian: "ПРИМІТКА: документ прибув раніше за власника"
                     )
                 ],
-                total: language.text(russian: "будет понятнее позже", english: "it will make sense later"),
+                total: language.text(russian: "будет понятнее позже", english: "it will make sense later", ukrainian: "згодом стане зрозуміліше"),
                 payment: nil,
                 prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
                 footer: language.text(
                     russian: "Спасибо, что дождались заранее.",
-                    english: "Thank you for waiting ahead of schedule."
+                    english: "Thank you for waiting ahead of schedule.", ukrainian: "Дякуємо, що дочекалися заздалегідь."
                 ),
                 language: language
             )
@@ -242,34 +274,34 @@ public struct ReceiptGenerator {
                 let value = pick(
                     serviceActs,
                     random: &random,
-                    fallback: language.text(russian: "факт принят к сведению", english: "fact acknowledged")
+                    fallback: language.text(russian: "факт принят к сведению", english: "fact acknowledged", ukrainian: "факт узято до відома")
                 )
                 return ReceiptItem(displayName: value, price: "0.00")
             }
             let basis = pick(
                 content.rareNotes,
                 random: &random,
-                fallback: language.text(russian: "касса моргнула первой", english: "the register blinked first")
+                fallback: language.text(russian: "касса моргнула первой", english: "the register blinked first", ukrainian: "каса моргнула першою")
             )
             document = ReceiptDocument(
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Служебный отдел Вселенной", english: "Universe Service Department"),
+                shop: language.text(russian: "Служебный отдел Вселенной", english: "Universe Service Department", ukrainian: "Службовий відділ Всесвіту"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(now, language: language),
                 items: items,
                 notices: [
-                    language.text(russian: "СЛУЖЕБНЫЙ ДОКУМЕНТ", english: "SERVICE DOCUMENT"),
-                    "\(language.text(russian: "ОСНОВАНИЕ", english: "BASIS")): \(basis)"
+                    language.text(russian: "СЛУЖЕБНЫЙ ДОКУМЕНТ", english: "SERVICE DOCUMENT", ukrainian: "СЛУЖБОВИЙ ДОКУМЕНТ"),
+                    "\(language.text(russian: "ОСНОВАНИЕ", english: "BASIS", ukrainian: "ПІДСТАВА")): \(basis)"
                 ],
-                total: language.text(russian: "акт принят к сведению", english: "report acknowledged"),
+                total: language.text(russian: "акт принят к сведению", english: "report acknowledged", ukrainian: "акт узято до відома"),
                 payment: nil,
                 prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
                 footer: language.text(
                     russian: "Подпись: Дежурная вероятность.",
-                    english: "Signed: Probability on Duty."
+                    english: "Signed: Probability on Duty.", ukrainian: "Підпис: Чергова ймовірність."
                 ),
                 language: language
             )
@@ -280,7 +312,7 @@ public struct ReceiptGenerator {
                 let value = pick(
                     classifiedLines,
                     random: &random,
-                    fallback: language.text(russian: "[ДАННЫЕ СКРЫТЫ]", english: "[DATA REDACTED]")
+                    fallback: language.text(russian: "[ДАННЫЕ СКРЫТЫ]", english: "[DATA REDACTED]", ukrainian: "[ДАНІ ПРИХОВАНО]")
                 )
                 return ReceiptItem(displayName: value, price: "0.00")
             }
@@ -288,21 +320,21 @@ public struct ReceiptGenerator {
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Архив закрытых чеков", english: "Classified Receipt Archive"),
+                shop: language.text(russian: "Архив закрытых чеков", english: "Classified Receipt Archive", ukrainian: "Архів закритих чеків"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(now, language: language),
                 items: items,
                 notices: [
-                    language.text(russian: "ДОКУМЕНТ НЕ ДЛЯ ВАС", english: "DOCUMENT NOT FOR YOU"),
-                    language.text(russian: "ДОСТУП: частичный", english: "ACCESS: partial")
+                    language.text(russian: "ДОКУМЕНТ НЕ ДЛЯ ВАС", english: "DOCUMENT NOT FOR YOU", ukrainian: "ДОКУМЕНТ НЕ ДЛЯ ВАС"),
+                    language.text(russian: "ДОСТУП: частичный", english: "ACCESS: partial", ukrainian: "ДОСТУП: частковий")
                 ],
-                total: language.text(russian: "достаточно знать главное", english: "the essential part is enough"),
+                total: language.text(russian: "достаточно знать главное", english: "the essential part is enough", ukrainian: "достатньо знати головне"),
                 payment: nil,
                 prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
                 footer: language.text(
                     russian: "Спасибо, что не вскрыли лишнее.",
-                    english: "Thank you for not opening anything unnecessary."
+                    english: "Thank you for not opening anything unnecessary.", ukrainian: "Дякуємо, що не відкрили зайвого."
                 ),
                 language: language
             )
@@ -430,7 +462,7 @@ public struct ReceiptGenerator {
             let preferred = wantsDiscount ? theme.items.positive : theme.items[theme.items.neutral.isEmpty ? .positive : .neutral]
             if let probe = weightedItem(from: preferred, excluding: selected, profile: profile, random: &random) {
                 let display = wantsDiscount
-                    ? "\(language.text(russian: "Скидка", english: "Discount")): \(probe)"
+                    ? "\(language.text(russian: "Скидка", english: "Discount", ukrainian: "Знижка")): \(probe)"
                     : probe
                 if selected.count >= target, !selected.isEmpty {
                     selected[random.nextInt(upperBound: selected.count)] = display
@@ -449,7 +481,8 @@ public struct ReceiptGenerator {
                 displayName: $0,
                 canonicalName: $0
                     .replacingOccurrences(of: "Скидка: ", with: "")
-                    .replacingOccurrences(of: "Discount: ", with: ""),
+                    .replacingOccurrences(of: "Discount: ", with: "")
+                    .replacingOccurrences(of: "Знижка: ", with: ""),
                 price: price
             )
         }
@@ -509,7 +542,7 @@ public struct ReceiptGenerator {
             random: &random,
             fallback: language.text(
                 russian: "Не ищи знак. Ты уже держишь чек.",
-                english: "Do not look for a sign. You are already holding the receipt."
+                english: "Do not look for a sign. You are already holding the receipt.", ukrainian: "Не шукай знак. Ти вже тримаєш чек."
             )
         )
         profile.remember(text, at: \.recentPredictions, limit: 30)
@@ -537,7 +570,7 @@ public struct ReceiptGenerator {
             random: &random,
             fallback: language.text(
                 russian: "Касса просит сохранить спокойствие.",
-                english: "The register asks you to remain calm."
+                english: "The register asks you to remain calm.", ukrainian: "Каса просить зберігати спокій."
             )
         )
         var updated = recent.filter { $0 != text }

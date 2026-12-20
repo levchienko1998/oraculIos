@@ -45,7 +45,21 @@ enum OracleTheme {
     }
 }
 
+private struct TerminalReduceMotionKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var terminalReduceMotion: Bool {
+        get { self[TerminalReduceMotionKey.self] }
+        set { self[TerminalReduceMotionKey.self] = newValue }
+    }
+}
+
 struct TerminalKeyStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.terminalReduceMotion) private var localReduceMotion
+    private var reduceMotion: Bool { systemReduceMotion || localReduceMotion }
     var color: Color
     var foreground: Color = .white
 
@@ -58,7 +72,7 @@ struct TerminalKeyStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .stroke(.white.opacity(configuration.isPressed ? 0.35 : 0.18), lineWidth: 1)
             }
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }

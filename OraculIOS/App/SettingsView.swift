@@ -25,7 +25,7 @@ struct SettingsView: View {
                         destructivePanel
                         Text(language.text(
                             russian: "ДАННЫЕ ХРАНЯТСЯ ТОЛЬКО НА ЭТОМ УСТРОЙСТВЕ",
-                            english: "DATA IS STORED ONLY ON THIS DEVICE"
+                            english: "DATA IS STORED ONLY ON THIS DEVICE", ukrainian: "ДАНІ ЗБЕРІГАЮТЬСЯ ЛИШЕ НА ЦЬОМУ ПРИСТРОЇ"
                         ))
                             .font(.system(size: 9, weight: .medium, design: .monospaced))
                             .foregroundStyle(OracleTheme.muted.opacity(0.72))
@@ -35,11 +35,11 @@ struct SettingsView: View {
                     .padding(14)
                 }
             }
-            .navigationTitle(language.text(russian: "НАСТРОЙКИ ТЕРМИНАЛА", english: "TERMINAL SETTINGS"))
+            .navigationTitle(language.text(russian: "НАСТРОЙКИ ТЕРМИНАЛА", english: "TERMINAL SETTINGS", ukrainian: "НАЛАШТУВАННЯ ТЕРМІНАЛА"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(language.text(russian: "ГОТОВО", english: "DONE")) {
+                    Button(language.text(russian: "ГОТОВО", english: "DONE", ukrainian: "ГОТОВО")) {
                         viewModel.saveSettings()
                         dismiss()
                     }
@@ -53,27 +53,27 @@ struct SettingsView: View {
             switch action {
             case .resetProfile:
                 Alert(
-                    title: Text(language.text(russian: "СБРОС ПРОФИЛЯ", english: "RESET PROFILE")),
+                    title: Text(language.text(russian: "СБРОС ПРОФИЛЯ", english: "RESET PROFILE", ukrainian: "СКИДАННЯ ПРОФІЛЮ")),
                     message: Text(language.text(
                         russian: "Удалить локальные предпочтения кассы? Архив чеков останется на месте.",
-                        english: "Remove local register preferences? Your receipt archive will remain intact."
+                        english: "Remove local register preferences? Your receipt archive will remain intact.", ukrainian: "Видалити локальні вподобання каси? Архів чеків залишиться на місці."
                     )),
-                    primaryButton: .destructive(Text(language.text(russian: "СБРОСИТЬ", english: "RESET"))) {
+                    primaryButton: .destructive(Text(language.text(russian: "СБРОСИТЬ", english: "RESET", ukrainian: "СКИНУТИ"))) {
                         viewModel.resetPersonalization()
                     },
-                    secondaryButton: .cancel(Text(language.text(russian: "ОТМЕНА", english: "CANCEL")))
+                    secondaryButton: .cancel(Text(language.text(russian: "ОТМЕНА", english: "CANCEL", ukrainian: "СКАСУВАТИ")))
                 )
             case .clearArchive:
                 Alert(
-                    title: Text(language.text(russian: "ОЧИСТКА КАССЫ", english: "CLEAR REGISTER")),
+                    title: Text(language.text(russian: "ОЧИСТКА КАССЫ", english: "CLEAR REGISTER", ukrainian: "ОЧИЩЕННЯ КАСИ")),
                     message: Text(language.text(
                         russian: "Удалить все сохраненные чеки, включая избранное, и прогресс реестра аномалий? Отменить эту операцию нельзя.",
-                        english: "Delete every saved receipt, including favorites, and all anomaly progress? This cannot be undone."
+                        english: "Delete every saved receipt, including favorites, and all anomaly progress? This cannot be undone.", ukrainian: "Видалити всі збережені чеки, включно з обраними, і весь прогрес реєстру аномалій? Цю дію неможливо скасувати."
                     )),
-                    primaryButton: .destructive(Text(language.text(russian: "ОЧИСТИТЬ", english: "CLEAR"))) {
+                    primaryButton: .destructive(Text(language.text(russian: "ОЧИСТИТЬ", english: "CLEAR", ukrainian: "ОЧИСТИТИ"))) {
                         viewModel.clearArchive()
                     },
-                    secondaryButton: .cancel(Text(language.text(russian: "ОТМЕНА", english: "CANCEL")))
+                    secondaryButton: .cancel(Text(language.text(russian: "ОТМЕНА", english: "CANCEL", ukrainian: "СКАСУВАТИ")))
                 )
             }
         }
@@ -85,9 +85,9 @@ struct SettingsView: View {
                 .font(.system(size: 25, weight: .bold))
                 .foregroundStyle(OracleTheme.yellow)
             VStack(alignment: .leading, spacing: 3) {
-                Text(language.text(russian: "СЛУЖЕБНОЕ МЕНЮ", english: "SERVICE MENU"))
+                Text(language.text(russian: "СЛУЖЕБНОЕ МЕНЮ", english: "SERVICE MENU", ukrainian: "СЛУЖБОВЕ МЕНЮ"))
                     .font(.system(size: 14, weight: .black, design: .monospaced))
-                Text(language.text(russian: "ПАРАМЕТРЫ ЛОКАЛЬНОЙ КАССЫ", english: "LOCAL REGISTER OPTIONS"))
+                Text(language.text(russian: "ПАРАМЕТРЫ ЛОКАЛЬНОЙ КАССЫ", english: "LOCAL REGISTER OPTIONS", ukrainian: "ПАРАМЕТРИ ЛОКАЛЬНОЇ КАСИ"))
                     .font(.system(size: 9, design: .monospaced))
                     .foregroundStyle(OracleTheme.muted)
             }
@@ -98,41 +98,62 @@ struct SettingsView: View {
     private var settingsPanel: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 9) {
-                Text(language.text(russian: "ЯЗЫК", english: "LANGUAGE"))
+                Text(language.text(russian: "ЯЗЫК", english: "LANGUAGE", ukrainian: "МОВА"))
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                 Picker(
-                    language.text(russian: "Язык", english: "Language"),
-                    selection: Binding(
-                        get: { viewModel.profile.settings.selectedLanguage },
+                    language.text(russian: "Язык", english: "Language", ukrainian: "Мова"),
+                    selection: Binding<AppLanguage?>(
+                        get: { viewModel.profile.settings.language },
                         set: viewModel.changeLanguage
                     )
                 ) {
+                    Text(language.text(russian: "Системный", english: "System", ukrainian: "Системна"))
+                        .tag(Optional<AppLanguage>.none)
                     ForEach(AppLanguage.allCases) { option in
-                        Text(option.title).tag(option)
+                        Text(option.title).tag(Optional(option))
                     }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
+                .tint(OracleTheme.yellow)
+                .accessibilityIdentifier("language-picker")
+                Text(language.text(
+                    russian: "Меняет интерфейс и новые чеки. Язык сохраненных чеков остается прежним.",
+                    english: "Changes the interface and new receipts. Saved receipts keep their original language.",
+                    ukrainian: "Змінює інтерфейс і нові чеки. Збережені чеки залишаються мовою оригіналу."
+                ))
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(OracleTheme.muted)
             }
             .padding(13)
             divider
             terminalToggle(
-                language.text(russian: "ВИБРАЦИЯ КЛАВИШ", english: "KEY HAPTICS"),
+                language.text(russian: "ВИБРАЦИЯ КЛАВИШ", english: "KEY HAPTICS", ukrainian: "ВІБРАЦІЯ КЛАВІШ"),
                 isOn: $viewModel.profile.settings.vibrationEnabled
             )
             divider
             terminalToggle(
-                language.text(russian: "ДОПТОВАРЫ В ЧЕКЕ", english: "RECEIPT RECOMMENDATIONS"),
+                language.text(russian: "ЗВУК ПРИНТЕРА", english: "PRINTER SOUND", ukrainian: "ЗВУК ПРИНТЕРА"),
+                isOn: $viewModel.profile.settings.printerSoundEnabled
+            )
+            Text(language.text(russian: "Выключен по умолчанию. Учитывает беззвучный режим iPhone.", english: "Off by default. Respects iPhone silent mode.", ukrainian: "Типово вимкнено. Враховує беззвучний режим iPhone."))
+                .font(.system(size: 9, design: .monospaced))
+                .foregroundStyle(OracleTheme.muted)
+                .padding(.horizontal, 13)
+                .padding(.bottom, 10)
+            divider
+            terminalToggle(
+                language.text(russian: "ДОПТОВАРЫ В ЧЕКЕ", english: "RECEIPT RECOMMENDATIONS", ukrainian: "ДОДАТКОВІ ТОВАРИ В ЧЕКУ"),
                 isOn: $viewModel.profile.settings.showOffers
             )
             divider
             terminalToggle(
-                language.text(russian: "УМЕНЬШИТЬ АНИМАЦИЮ", english: "REDUCE MOTION"),
+                language.text(russian: "УМЕНЬШИТЬ АНИМАЦИЮ", english: "REDUCE MOTION", ukrainian: "ЗМЕНШИТИ РУХ"),
                 isOn: $viewModel.profile.settings.reduceMotion
             )
             divider
 
             VStack(alignment: .leading, spacing: 9) {
-                Text(language.text(russian: "СКОРОСТЬ ПЕЧАТИ", english: "PRINT SPEED"))
+                Text(language.text(russian: "СКОРОСТЬ ПЕЧАТИ", english: "PRINT SPEED", ukrainian: "ШВИДКІСТЬ ДРУКУ"))
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
                 HStack(spacing: 6) {
                     ForEach(PrintSpeed.allCases) { speed in
@@ -169,7 +190,7 @@ struct SettingsView: View {
             } label: {
                 Text(language.text(
                     russian: "СБРОСИТЬ ПРЕДПОЧТЕНИЯ КАССЫ",
-                    english: "RESET REGISTER PREFERENCES"
+                    english: "RESET REGISTER PREFERENCES", ukrainian: "СКИНУТИ ВПОДОБАННЯ КАСИ"
                 ))
                     .font(.system(size: 11, weight: .black, design: .monospaced))
                     .frame(maxWidth: .infinity)
@@ -180,7 +201,7 @@ struct SettingsView: View {
             Button {
                 confirmation = .clearArchive
             } label: {
-                Text(language.text(russian: "ОЧИСТИТЬ АРХИВ И РЕЕСТР", english: "CLEAR ARCHIVE AND REGISTRY"))
+                Text(language.text(russian: "ОЧИСТИТЬ АРХИВ И РЕЕСТР", english: "CLEAR ARCHIVE AND REGISTRY", ukrainian: "ОЧИСТИТИ АРХІВ І РЕЄСТР"))
                     .font(.system(size: 11, weight: .black, design: .monospaced))
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)
@@ -222,7 +243,7 @@ struct CancelItemView: View {
                     VStack(spacing: 9) {
                         Text(language.text(
                             russian: "Выберите позицию, пока старший кассир не смотрит.",
-                            english: "Choose an item while the senior cashier is not looking."
+                            english: "Choose an item while the senior cashier is not looking.", ukrainian: "Оберіть позицію, поки старший касир не дивиться."
                         ))
                             .font(.system(size: 11, design: .monospaced))
                             .foregroundStyle(OracleTheme.ink.opacity(0.62))
@@ -238,8 +259,8 @@ struct CancelItemView: View {
                                         Text("1 x \(item.displayName)    \(item.price)")
                                             .font(.system(size: 11, weight: .bold, design: .monospaced))
                                         Text(canceledItemIDs.contains(item.id)
-                                            ? language.text(russian: "ПОЗИЦИЯ УЖЕ ОТМЕНЕНА", english: "ITEM ALREADY CANCELED")
-                                            : language.text(russian: "НАЖАТЬ ДЛЯ СТОРНО", english: "TAP TO VOID ITEM")
+                                            ? language.text(russian: "ПОЗИЦИЯ УЖЕ ОТМЕНЕНА", english: "ITEM ALREADY CANCELED", ukrainian: "ПОЗИЦІЮ ВЖЕ СКАСОВАНО")
+                                            : language.text(russian: "НАЖАТЬ ДЛЯ СТОРНО", english: "TAP TO VOID ITEM", ukrainian: "НАТИСНУТИ ДЛЯ СТОРНО")
                                         )
                                             .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                                             .foregroundStyle(OracleTheme.red)
@@ -263,11 +284,11 @@ struct CancelItemView: View {
                     .padding(16)
                 }
             }
-            .navigationTitle(language.text(russian: "ОХРАНА, ОТМЕНА!", english: "SECURITY, CANCEL IT!"))
+            .navigationTitle(language.text(russian: "ОХРАНА, ОТМЕНА!", english: "SECURITY, CANCEL IT!", ukrainian: "ОХОРОНО, СКАСУВАННЯ!"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(language.text(russian: "ПЕРЕДУМАЛ", english: "NEVER MIND")) { dismiss() }
+                    Button(language.text(russian: "ПЕРЕДУМАЛ", english: "NEVER MIND", ukrainian: "ПЕРЕДУМАВ")) { dismiss() }
                         .font(.system(.caption, design: .monospaced, weight: .bold))
                         .foregroundStyle(OracleTheme.red)
                 }

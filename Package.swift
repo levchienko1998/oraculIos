@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "FiscalOracle",
-    defaultLocalization: "ru",
+    defaultLocalization: "en",
     platforms: [
         .iOS(.v16),
         .macOS(.v13)

@@ -28,16 +28,22 @@ struct ReceiptPaperShape: Shape {
 
 struct BlankReceiptView: View {
     let language: AppLanguage
+    var hasPrintedToday = false
 
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: "receipt")
                 .font(.system(size: 38, weight: .light))
-            Text(language.text(russian: "КАССА ГОТОВА", english: "REGISTER READY"))
+            Text(hasPrintedToday
+                ? language.text(russian: "ЧЕК СОХРАНЕН", english: "RECEIPT SAVED", ukrainian: "ЧЕК ЗБЕРЕЖЕНО")
+                : language.text(russian: "КАССА ГОТОВА", english: "REGISTER READY", ukrainian: "КАСА ГОТОВА"))
                 .font(.system(.headline, design: .monospaced, weight: .bold))
-            Text(language.text(
+            Text(hasPrintedToday ? language.text(
+                russian: "Ваш чек остается в архиве. Можно открыть чек дня или пробить дополнительный.",
+                english: "Your receipt is safe in the archive. Reopen today's receipt or print an extra.", ukrainian: "Чек збережено в архіві. Відкрий чек дня знову або пробий додатковий."
+            ) : language.text(
                 russian: "Нажмите красную клавишу, чтобы пробить сегодняшний чек судьбы.",
-                english: "Press the red key to print today's receipt of fate."
+                english: "Press the red key to print today's receipt of fate.", ukrainian: "Натисни червону клавішу, щоб надрукувати сьогоднішній чек долі."
             ))
                 .font(.system(.caption, design: .monospaced))
                 .multilineTextAlignment(.center)
@@ -106,7 +112,7 @@ struct ReceiptPaperView: View {
     @ViewBuilder
     private func receiptLine(_ line: String, index: Int) -> some View {
         let isCentered = index < 2
-        let forecastLabel = receipt.receiptLanguage.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:")
+        let forecastLabel = receipt.receiptLanguage.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:", ukrainian: "ПЕРЕДБАЧЕННЯ:")
         let isImportant = line == forecastLabel || receipt.notices.contains(line)
         let isSeparator = line.hasPrefix("---")
 
@@ -119,7 +125,7 @@ struct ReceiptPaperView: View {
             .foregroundStyle(isImportant ? OracleTheme.accentColor(for: receipt.kind) : OracleTheme.inkColor(for: receipt.kind))
             .strikethrough(receipt.isCanceledLine(at: index), color: OracleTheme.red)
             .accessibilityLabel(receipt.isCanceledLine(at: index)
-                ? "\(receipt.receiptLanguage.text(russian: "Отменено", english: "Canceled")): \(line)"
+                ? "\(receipt.receiptLanguage.text(russian: "Отменено", english: "Canceled", ukrainian: "Скасовано")): \(line)"
                 : line)
             .opacity(isSeparator ? 0.48 : 1)
             .multilineTextAlignment(isCentered ? .center : .leading)
@@ -134,7 +140,7 @@ struct ReceiptPaperView: View {
                 .frame(height: 1)
             Text(interfaceLanguage.text(
                 russian: "С ЭТИМ ЧЕКОМ ТАКЖЕ БЕРУТ",
-                english: "CUSTOMERS ALSO BOUGHT"
+                english: "CUSTOMERS ALSO BOUGHT", ukrainian: "ІЗ ЦИМ ЧЕКОМ ТАКОЖ БЕРУТЬ"
             ))
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
             ForEach(offers) { offer in
@@ -146,8 +152,8 @@ struct ReceiptPaperView: View {
                             Text(offer.displayName)
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                             Text(offer.discountPercent > 0
-                                ? "\(interfaceLanguage.text(russian: "СКИДКА", english: "DISCOUNT")) \(offer.discountPercent)%"
-                                : interfaceLanguage.text(russian: "БЕЗ ЛИШНЕЙ НАЦЕНКИ", english: "NO EXTRA MARKUP")
+                                ? "\(interfaceLanguage.text(russian: "СКИДКА", english: "DISCOUNT", ukrainian: "ЗНИЖКА")) \(offer.discountPercent)%"
+                                : interfaceLanguage.text(russian: "БЕЗ ЛИШНЕЙ НАЦЕНКИ", english: "NO EXTRA MARKUP", ukrainian: "БЕЗ ЗАЙВОЇ НАЦІНКИ")
                             )
                                 .font(.system(size: 8.5, weight: .medium, design: .monospaced))
                                 .opacity(0.62)

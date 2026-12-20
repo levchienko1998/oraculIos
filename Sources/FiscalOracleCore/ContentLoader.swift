@@ -26,7 +26,12 @@ public extension ReceiptContent {
         from bundle: Bundle = FiscalOracleResources.bundle
     ) throws -> ReceiptContent {
         struct ThemesFile: Decodable { let themes: [ContentTheme] }
-        let subdirectory = language == .russian ? "Content" : "Content/en"
+        let subdirectory: String
+        switch language {
+        case .russian: subdirectory = "Content"
+        case .english: subdirectory = "Content/en"
+        case .ukrainian: subdirectory = "Content/uk"
+        }
 
         func decode<T: Decodable>(_ type: T.Type, _ file: String) throws -> T {
             guard let url = bundle.url(forResource: file, withExtension: "json", subdirectory: subdirectory) else {

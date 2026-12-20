@@ -15,9 +15,11 @@ struct SharePayload: Identifiable {
 
 struct MainView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @StateObject private var viewModel = OracleViewModel()
     @State private var presentedSheet: PresentedSheet?
     @State private var sharePayload: SharePayload?
+    @GestureState private var tearDrag: CGFloat = 0
 
     private var language: AppLanguage { viewModel.profile.settings.selectedLanguage }
 
@@ -26,7 +28,7 @@ struct MainView: View {
             OracleTheme.background.ignoresSafeArea()
             VStack(spacing: 10) {
                 topControls
-                Text(language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE"))
+                Text(language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"))
                     .font(.system(size: 21, weight: .black, design: .rounded))
                     .foregroundStyle(.white)
                     .minimumScaleFactor(0.8)
@@ -34,7 +36,7 @@ struct MainView: View {
                 if viewModel.isPrinting {
                     Text(language.text(
                         russian: "ПЕЧАТЬ · НЕ ВЫКЛЮЧАТЬ ТЕРМИНАЛ",
-                        english: "PRINTING · DO NOT TURN OFF TERMINAL"
+                        english: "PRINTING · DO NOT TURN OFF TERMINAL", ukrainian: "ДРУК · НЕ ВИМИКАТИ ТЕРМІНАЛ"
                     ))
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundStyle(OracleTheme.muted)
@@ -45,7 +47,7 @@ struct MainView: View {
 
                 ScrollViewReader { proxy in
                     ScrollView(showsIndicators: false) {
-                        Group {
+                        VStack(spacing: 4) {
                             if let receipt = viewModel.currentReceipt {
                                 ReceiptPaperView(
                                     receipt: receipt,
@@ -55,8 +57,16 @@ struct MainView: View {
                                     interfaceLanguage: language,
                                     onAcceptOffer: viewModel.accept
                                 )
+                                .offset(
+                                    x: viewModel.isTearing ? 500 : tearDrag,
+                                    y: viewModel.isTearing ? 80 : (viewModel.isPrinting && viewModel.visibleLineCount == 0 ? -50 : 0)
+                                )
+                                .rotationEffect(.degrees(viewModel.isTearing && viewModel.animatesPaper ? 10 : 0))
+                                .opacity(viewModel.isTearing || (viewModel.isPrinting && viewModel.visibleLineCount == 0) ? 0 : 1)
+                                .animation(viewModel.animatesPaper ? .easeIn(duration: 0.24) : nil, value: viewModel.isTearing)
+                                .animation(viewModel.animatesPaper ? .linear(duration: 0.08) : nil, value: viewModel.visibleLineCount)
                             } else {
-                                BlankReceiptView(language: language)
+                                BlankReceiptView(language: language, hasPrintedToday: viewModel.hasPrintedToday)
                             }
                         }
                         .id("receipt-bottom")
@@ -71,11 +81,13 @@ struct MainView: View {
                             .stroke(Color.white.opacity(0.13), lineWidth: 1)
                     }
                     .onChange(of: viewModel.visibleLineCount) { _ in
-                        withAnimation(.easeOut(duration: 0.18)) {
+                        withAnimation(viewModel.animatesPaper ? .easeOut(duration: 0.10) : nil) {
                             proxy.scrollTo("receipt-bottom", anchor: .bottom)
                         }
                     }
                 }
+
+                if viewModel.currentReceipt != nil && !viewModel.isPrinting { tearHandle }
 
                 if viewModel.currentReceipt == nil || !viewModel.hasPrintedToday {
                     dailyButton
@@ -85,9 +97,11 @@ struct MainView: View {
             .padding(.horizontal, 10)
             .padding(.bottom, 10)
         }
-        .animation(.easeInOut(duration: 0.18), value: viewModel.isPrinting)
+        .animation(viewModel.animatesPaper ? .easeInOut(duration: 0.18) : nil, value: viewModel.isPrinting)
         .onAppear {
             viewModel.refreshDay()
+            viewModel.updateSystemReduceMotion(systemReduceMotion)
+            viewModel.setApplicationActive(scenePhase == .active)
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-demo-settings") {
                 presentedSheet = .settings
@@ -97,7 +111,13 @@ struct MainView: View {
             #endif
         }
         .onChange(of: scenePhase) { phase in
+            viewModel.setApplicationActive(phase == .active)
             if phase == .active { viewModel.refreshDay() }
+        }
+        .onChange(of: systemReduceMotion) { viewModel.updateSystemReduceMotion($0) }
+        .onChange(of: viewModel.profile.settings) { _ in viewModel.saveSettings() }
+        .onChange(of: presentedSheet) { sheet in
+            if sheet != nil { viewModel.settlePrinting() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             viewModel.refreshDay()
@@ -105,11 +125,14 @@ struct MainView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             viewModel.refreshDay()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
+            viewModel.refreshSystemLanguage()
+        }
         .alert(item: $viewModel.message) { message in
             Alert(
                 title: Text(message.title),
                 message: Text(message.body),
-                dismissButton: .default(Text(language.text(russian: "ПОНЯТНО", english: "OK")))
+                dismissButton: .default(Text(language.text(russian: "ПОНЯТНО", english: "OK", ukrainian: "ЗРОЗУМІЛО")))
             )
         }
         .sheet(item: $presentedSheet) { sheet in
@@ -142,6 +165,8 @@ struct MainView: View {
         .sheet(item: $sharePayload) { payload in
             ShareSheet(items: payload.items)
         }
+        .environment(\.terminalReduceMotion, viewModel.profile.settings.reduceMotion)
+        .environment(\.locale, Locale(identifier: language.localeIdentifier))
     }
 
     private var topControls: some View {
@@ -154,7 +179,7 @@ struct MainView: View {
                     .frame(width: 44, height: 42)
             }
             .buttonStyle(TerminalKeyStyle(color: Color(red: 49 / 255, green: 48 / 255, blue: 44 / 255), foreground: OracleTheme.yellow))
-            .accessibilityLabel(language.text(russian: "Архив чеков", english: "Receipt archive"))
+            .accessibilityLabel(language.text(russian: "Архив чеков", english: "Receipt archive", ukrainian: "Архів чеків"))
 
             Spacer()
 
@@ -166,8 +191,8 @@ struct MainView: View {
                     .frame(width: 44, height: 42)
             }
             .buttonStyle(TerminalKeyStyle(color: OracleTheme.panel, foreground: OracleTheme.yellow))
-            .disabled(viewModel.isPrinting)
-            .accessibilityLabel(language.text(russian: "Чек дня", english: "Daily receipt"))
+            .disabled(viewModel.isBusy)
+            .accessibilityLabel(language.text(russian: "Чек дня", english: "Daily receipt", ukrainian: "Чек дня"))
 
             if let receipt = viewModel.currentReceipt {
                 Button {
@@ -178,10 +203,10 @@ struct MainView: View {
                         .frame(width: 44, height: 42)
                 }
                 .buttonStyle(TerminalKeyStyle(color: OracleTheme.panel, foreground: OracleTheme.yellow))
-                .disabled(viewModel.isPrinting)
+                .disabled(viewModel.isBusy)
                 .accessibilityLabel(receipt.isFavorite
-                    ? language.text(russian: "Убрать из избранного", english: "Remove from favorites")
-                    : language.text(russian: "Добавить в избранное", english: "Add to favorites"))
+                    ? language.text(russian: "Убрать из избранного", english: "Remove from favorites", ukrainian: "Вилучити з обраного")
+                    : language.text(russian: "Добавить в избранное", english: "Add to favorites", ukrainian: "Додати до обраного"))
             }
 
             Spacer()
@@ -194,7 +219,7 @@ struct MainView: View {
                     .frame(width: 44, height: 42)
             }
             .buttonStyle(TerminalKeyStyle(color: Color(red: 49 / 255, green: 48 / 255, blue: 44 / 255)))
-            .accessibilityLabel(language.text(russian: "Настройки терминала", english: "Terminal settings"))
+            .accessibilityLabel(language.text(russian: "Настройки терминала", english: "Terminal settings", ukrainian: "Налаштування термінала"))
         }
         .frame(height: 44)
     }
@@ -205,7 +230,7 @@ struct MainView: View {
                 .fill(OracleTheme.panel)
             RoundedRectangle(cornerRadius: 8)
                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
-            Text(language.text(russian: "ТЕРМИНАЛ ПРЕДСКАЗАНИЙ", english: "FORECAST TERMINAL"))
+            Text(language.text(russian: "ТЕРМИНАЛ ПРЕДСКАЗАНИЙ", english: "FORECAST TERMINAL", ukrainian: "ТЕРМІНАЛ ПЕРЕДБАЧЕНЬ"))
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .foregroundStyle(.white)
                 .padding(.bottom, 17)
@@ -223,20 +248,22 @@ struct MainView: View {
         Button {
             viewModel.printDailyReceipt()
         } label: {
-            Text(language.text(russian: "ПРОБИТЬ ЧЕК ДНЯ", english: "PRINT DAILY RECEIPT"))
+            Text(viewModel.hasPrintedToday
+                ? language.text(russian: "ОТКРЫТЬ ЧЕК ДНЯ", english: "OPEN DAILY RECEIPT", ukrainian: "ВІДКРИТИ ЧЕК ДНЯ")
+                : language.text(russian: "ПРОБИТЬ ЧЕК ДНЯ", english: "PRINT DAILY RECEIPT", ukrainian: "ПРОБИТИ ЧЕК ДНЯ"))
                 .font(.system(size: 15, weight: .black, design: .monospaced))
                 .frame(maxWidth: .infinity)
                 .frame(height: 54)
         }
         .buttonStyle(TerminalKeyStyle(color: OracleTheme.red))
-        .disabled(viewModel.isPrinting)
+        .disabled(viewModel.isBusy)
     }
 
     private var terminalActions: some View {
         HStack(spacing: 7) {
             actionButton(
                 icon: "xmark",
-                label: language.text(russian: "ОХРАНА, ОТМЕНА!", english: "Security, cancel it!"),
+                label: language.text(russian: "ОХРАНА, ОТМЕНА!", english: "Security, cancel it!", ukrainian: "Охороно, скасування!"),
                 color: Color(red: 199 / 255, green: 61 / 255, blue: 50 / 255)
             ) {
                 presentedSheet = .cancel
@@ -245,7 +272,7 @@ struct MainView: View {
 
             actionButton(
                 icon: "square.and.arrow.up",
-                label: language.text(russian: "Поделиться чеком", english: "Share receipt"),
+                label: language.text(russian: "Поделиться чеком", english: "Share receipt", ukrainian: "Поділитися чеком"),
                 color: OracleTheme.yellow,
                 foreground: OracleTheme.ink
             ) {
@@ -255,7 +282,7 @@ struct MainView: View {
 
             actionButton(
                 icon: "plus",
-                label: language.text(russian: "Пробить еще чек", english: "Print another receipt"),
+                label: language.text(russian: "Пробить еще чек", english: "Print another receipt", ukrainian: "Пробити ще чек"),
                 color: OracleTheme.green
             ) {
                 viewModel.printExtraReceipt()
@@ -280,12 +307,44 @@ struct MainView: View {
                 .frame(height: 54)
         }
         .buttonStyle(TerminalKeyStyle(color: color, foreground: foreground))
-        .disabled(viewModel.isPrinting)
+        .disabled(viewModel.isBusy)
         .accessibilityLabel(label)
     }
 
     private func share(_ receipt: ReceiptDocument) {
         sharePayload = makeSharePayload(receipt)
+    }
+
+    private var tearHandle: some View {
+        Button {
+            viewModel.tearCurrentReceipt()
+        } label: {
+            VStack(spacing: 4) {
+                Label(language.text(russian: "ОТОРВАТЬ ЧЕК", english: "TEAR OFF RECEIPT", ukrainian: "ВІДІРВАТИ ЧЕК"), systemImage: "scissors")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                Text(language.text(russian: "Смахните вбок или нажмите · чек останется в архиве",
+                                   english: "Swipe sideways or tap · kept in your archive", ukrainian: "Змахніть убік або натисніть · чек залишиться в архіві"))
+                    .font(.system(size: 9, design: .monospaced))
+                    .multilineTextAlignment(.center)
+            }
+            .foregroundStyle(OracleTheme.yellow)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(viewModel.isBusy)
+        .accessibilityHint(language.text(russian: "Снимает бумагу с экрана, не удаляя чек", english: "Removes paper from the screen without deleting the receipt", ukrainian: "Прибирає папір з екрана, не видаляючи чек"))
+        .simultaneousGesture(DragGesture(minimumDistance: 15)
+            .updating($tearDrag) { value, state, _ in
+                if viewModel.animatesPaper && !viewModel.isBusy && abs(value.translation.width) > abs(value.translation.height) * 1.5 {
+                    state = max(-110, min(110, value.translation.width))
+                }
+            }
+            .onEnded { value in
+                if PrinterInteraction.shouldTear(horizontal: Double(value.translation.width), vertical: Double(value.translation.height), isPrinting: viewModel.isBusy) {
+                    viewModel.tearCurrentReceipt()
+                }
+            })
     }
 
     private func makeSharePayload(_ receipt: ReceiptDocument) -> SharePayload {

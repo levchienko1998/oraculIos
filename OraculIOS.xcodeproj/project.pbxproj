@@ -41,6 +41,7 @@
 		B1000000000000000000000E /* Content */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Content; path = Sources/FiscalOracleCore/Resources/Content; sourceTree = SOURCE_ROOT; };
 		B1000000000000000000000F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = OraculIOS/Resources/en.lproj/InfoPlist.strings; sourceTree = SOURCE_ROOT; };
 		B10000000000000000000010 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = OraculIOS/Resources/ru.lproj/InfoPlist.strings; sourceTree = SOURCE_ROOT; };
+		B10000000000000000000011 /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = OraculIOS/Resources/uk.lproj/InfoPlist.strings; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -140,9 +141,9 @@
 			};
 			buildConfigurationList = F10000000000000000000001 /* Build configuration list for PBXProject "OraculIOS" */;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = ru;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
-			knownRegions = (en, ru, Base);
+			knownRegions = (en, ru, uk, Base);
 			mainGroup = D10000000000000000000000;
 			productRefGroup = D10000000000000000000004 /* Products */;
 			projectDirPath = "";
@@ -192,6 +193,7 @@
 			children = (
 				B1000000000000000000000F /* en */,
 				B10000000000000000000010 /* ru */,
+				B10000000000000000000011 /* uk */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";
@@ -248,7 +250,7 @@
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Фискальный Оракул";
+				INFOPLIST_KEY_CFBundleDisplayName = "Fiscal Oracle";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -275,7 +277,7 @@
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "Фискальный Оракул";
+				INFOPLIST_KEY_CFBundleDisplayName = "Fiscal Oracle";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

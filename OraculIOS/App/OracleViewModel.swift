@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import AVFoundation
 
 struct AppMessage: Identifiable {
     let id = UUID()
@@ -13,6 +14,8 @@ final class OracleViewModel: ObservableObject {
     @Published var currentReceipt: ReceiptDocument?
     @Published var visibleLineCount = 0
     @Published var isPrinting = false
+    @Published private(set) var isTearing = false
+    @Published private(set) var systemReduceMotion = false
     @Published var offers: [ReceiptOffer] = []
     @Published var acceptedOfferIDs: Set<UUID> = []
     @Published private(set) var currentDayKey = ReceiptDates.dayKey(Date())
@@ -20,11 +23,16 @@ final class OracleViewModel: ObservableObject {
 
     var canceledItemIDs: Set<UUID> { currentReceipt?.canceledItemIDs ?? [] }
     var hasPrintedToday: Bool { profile.lastDailyKey == currentDayKey }
+    var isBusy: Bool { isPrinting || isTearing }
+    var animatesPaper: Bool { profile.settings.shouldAnimatePrinting(systemReduceMotion: systemReduceMotion) }
 
     private let repository: ProfileRepository
     private var generator: ReceiptGenerator
     private var random = SystemOracleRandom()
     private var printingTask: Task<Void, Never>?
+    private var tearingTask: Task<Void, Never>?
+    private var isApplicationActive = true
+    private let printerAudio = PrinterAudioFeedback()
 
     init(repository: ProfileRepository = ProfileRepository()) {
         self.repository = repository
@@ -66,10 +74,12 @@ final class OracleViewModel: ObservableObject {
 
     deinit {
         printingTask?.cancel()
+        tearingTask?.cancel()
     }
 
     func printDailyReceipt() {
-        guard !isPrinting else { return }
+        guard !isBusy else { return }
+        reloadGeneratorIfNeeded()
         let now = Date()
         let today = ReceiptDates.dayKey(now)
         currentDayKey = today
@@ -81,10 +91,10 @@ final class OracleViewModel: ObservableObject {
             }
             let language = profile.settings.selectedLanguage
             message = AppMessage(
-                title: language.text(russian: "ЧЕК УЖЕ ПРОБИТ", english: "RECEIPT ALREADY PRINTED"),
+                title: language.text(russian: "ЧЕК УЖЕ ПРОБИТ", english: "RECEIPT ALREADY PRINTED", ukrainian: "ЧЕК УЖЕ ПРОБИТО"),
                 body: language.text(
                     russian: "Касса выдает один чек дня. Дополнительный чек доступен на зеленой клавише.",
-                    english: "The register prints one daily receipt. Use the green key for an extra receipt."
+                    english: "The register prints one daily receipt. Use the green key for an extra receipt.", ukrainian: "Каса видає один чек дня. Додатковий чек доступний на зеленій клавіші."
                 )
             )
             return
@@ -97,32 +107,37 @@ final class OracleViewModel: ObservableObject {
     }
 
     func printExtraReceipt() {
-        guard !isPrinting else { return }
+        guard !isBusy else { return }
+        reloadGeneratorIfNeeded()
         let receipt = generator.generate(daily: false, profile: &profile, random: &random)
         startPrinting(receipt)
     }
 
     private func startPrinting(_ receipt: ReceiptDocument) {
         printingTask?.cancel()
+        tearingTask?.cancel()
+        printerAudio.stop()
+        isTearing = false
         currentReceipt = receipt
         profile.addToHistory(receipt)
         repository.save(profile)
         offers = []
         acceptedOfferIDs = []
         isPrinting = true
-        visibleLineCount = profile.settings.printSpeed == .instant ? receipt.textLines.count : 0
-        haptic(.medium)
+        visibleLineCount = animatesPaper ? 0 : receipt.textLines.count
+        haptic(.light)
 
-        guard profile.settings.printSpeed != .instant else {
+        guard animatesPaper, isApplicationActive else {
             finishPrinting(receipt)
             return
+        }
+        if profile.settings.shouldPlayPrinterSound(isApplicationActive: isApplicationActive) {
+            printerAudio.play(tearing: false)
         }
 
         printingTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            if !profile.settings.reduceMotion {
-                try? await Task.sleep(nanoseconds: 150_000_000)
-            }
+            try? await Task.sleep(nanoseconds: 150_000_000)
             for index in receipt.textLines.indices {
                 guard !Task.isCancelled else { return }
                 visibleLineCount = index + 1
@@ -136,6 +151,7 @@ final class OracleViewModel: ObservableObject {
     }
 
     private func finishPrinting(_ receipt: ReceiptDocument) {
+        printerAudio.stop()
         visibleLineCount = receipt.textLines.count
         isPrinting = false
         offers = profile.settings.showOffers
@@ -145,6 +161,9 @@ final class OracleViewModel: ObservableObject {
 
     func openArchivedReceipt(_ receipt: ReceiptDocument) {
         printingTask?.cancel()
+        tearingTask?.cancel()
+        printerAudio.stop()
+        isTearing = false
         let saved = profile.history.first(where: { $0.id == receipt.id }) ?? receipt
         currentReceipt = saved
         visibleLineCount = saved.textLines.count
@@ -159,9 +178,7 @@ final class OracleViewModel: ObservableObject {
         guard !isPrinting, var receipt = currentReceipt,
               receipt.items.contains(where: { $0.id == item.id }),
               !receipt.canceledItemIDs.contains(item.id) else { return }
-        let content = (try? ReceiptContent.load(language: receipt.receiptLanguage))
-            ?? .fallback(for: receipt.receiptLanguage)
-        ReceiptGenerator(content: content, language: receipt.receiptLanguage)
+        generatorForReceipt(receipt)
             .recordCanceledItem(item, receipt: receipt, profile: &profile)
         receipt.canceledItemIDs.insert(item.id)
         profile.updateReceipt(receipt)
@@ -170,10 +187,10 @@ final class OracleViewModel: ObservableObject {
         haptic(.rigid)
         let language = profile.settings.selectedLanguage
         message = AppMessage(
-            title: language.text(russian: "ОХРАНА, ОТМЕНА!", english: "SECURITY, CANCEL IT!"),
+            title: language.text(russian: "ОХРАНА, ОТМЕНА!", english: "SECURITY, CANCEL IT!", ukrainian: "ОХОРОНО, СКАСУВАННЯ!"),
             body: language.text(
                 russian: "Позиция «\(item.displayName)» отмечена для кассы как нежелательная.",
-                english: "“\(item.displayName)” has been marked as an unwanted item."
+                english: "“\(item.displayName)” has been marked as an unwanted item.", ukrainian: "Позицію «\(item.displayName)» позначено для каси як небажану."
             )
         )
     }
@@ -186,8 +203,15 @@ final class OracleViewModel: ObservableObject {
         haptic(.light)
     }
 
+    private func generatorForReceipt(_ receipt: ReceiptDocument) -> ReceiptGenerator {
+        let language = receipt.receiptLanguage
+        if generator.language == language { return generator }
+        let content = (try? ReceiptContent.load(language: language)) ?? .fallback(for: language)
+        return ReceiptGenerator(content: content, language: language)
+    }
+
     func recordShare(of receipt: ReceiptDocument) {
-        generator.recordShare(of: receipt, profile: &profile)
+        generatorForReceipt(receipt).recordShare(of: receipt, profile: &profile)
         repository.save(profile)
         haptic(.light)
     }
@@ -208,6 +232,8 @@ final class OracleViewModel: ObservableObject {
     func saveSettings() {
         reloadGeneratorIfNeeded()
         repository.save(profile)
+        if !profile.settings.printerSoundEnabled { printerAudio.stop() }
+        if isPrinting && !animatesPaper { settlePrinting() }
         if let receipt = currentReceipt {
             offers = profile.settings.showOffers
                 ? generator.makeOffers(for: receipt, profile: profile, random: &random)
@@ -215,9 +241,9 @@ final class OracleViewModel: ObservableObject {
         }
     }
 
-    func changeLanguage(_ language: AppLanguage) {
-        guard profile.settings.selectedLanguage != language else { return }
-        profile.settings.selectedLanguage = language
+    func changeLanguage(_ language: AppLanguage?) {
+        guard profile.settings.language != language else { return }
+        profile.settings.language = language
         reloadGeneratorIfNeeded()
         repository.save(profile)
         if let receipt = currentReceipt {
@@ -243,16 +269,19 @@ final class OracleViewModel: ObservableObject {
         repository.save(profile)
         let language = profile.settings.selectedLanguage
         message = AppMessage(
-            title: language.text(russian: "ПРОФИЛЬ СБРОШЕН", english: "PROFILE RESET"),
+            title: language.text(russian: "ПРОФИЛЬ СБРОШЕН", english: "PROFILE RESET", ukrainian: "ПРОФІЛЬ СКИНУТО"),
             body: language.text(
                 russian: "Предпочтения кассы удалены. Архив чеков сохранен.",
-                english: "Register preferences were removed. Your receipt archive is unchanged."
+                english: "Register preferences were removed. Your receipt archive is unchanged.", ukrainian: "Вподобання каси видалено. Архів чеків залишився без змін."
             )
         )
     }
 
     func clearArchive() {
         printingTask?.cancel()
+        tearingTask?.cancel()
+        printerAudio.stop()
+        isTearing = false
         profile.history = []
         profile.lastDailyKey = nil
         profile.lastDailyReceiptID = nil
@@ -268,10 +297,10 @@ final class OracleViewModel: ObservableObject {
         repository.save(profile)
         let language = profile.settings.selectedLanguage
         message = AppMessage(
-            title: language.text(russian: "КАССА ОЧИЩЕНА", english: "REGISTER CLEARED"),
+            title: language.text(russian: "КАССА ОЧИЩЕНА", english: "REGISTER CLEARED", ukrainian: "КАСУ ОЧИЩЕНО"),
             body: language.text(
                 russian: "Архив чеков и реестр аномалий удалены.",
-                english: "The receipt archive and anomaly registry were cleared."
+                english: "The receipt archive and anomaly registry were cleared.", ukrainian: "Архів чеків і реєстр аномалій очищено."
             )
         )
     }
@@ -283,8 +312,140 @@ final class OracleViewModel: ObservableObject {
         generator = ReceiptGenerator(content: content, language: language)
     }
 
+    func refreshSystemLanguage() {
+        guard profile.settings.language == nil else { return }
+        let previousLanguage = generator.language
+        reloadGeneratorIfNeeded()
+        guard previousLanguage != generator.language else { return }
+        objectWillChange.send()
+        if let receipt = currentReceipt {
+            offers = profile.settings.showOffers
+                ? generator.makeOffers(for: receipt, profile: profile, random: &random)
+                : []
+        }
+    }
+
     private func haptic(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
-        guard profile.settings.vibrationEnabled else { return }
+        guard isApplicationActive, profile.settings.vibrationEnabled else { return }
         UIImpactFeedbackGenerator(style: style).impactOccurred()
+    }
+
+    func updateSystemReduceMotion(_ enabled: Bool) {
+        systemReduceMotion = enabled
+        if isPrinting && !animatesPaper { settlePrinting() }
+        if isTearing && !animatesPaper {
+            tearingTask?.cancel()
+            clearPrintedPaper()
+        }
+    }
+
+    func setApplicationActive(_ active: Bool) {
+        isApplicationActive = active
+        if active {
+            refreshSystemLanguage()
+        } else {
+            settlePrinting()
+            tearingTask?.cancel()
+            if isTearing { clearPrintedPaper() }
+            printerAudio.stop()
+        }
+    }
+
+    func settlePrinting() {
+        printingTask?.cancel()
+        printerAudio.stop()
+        if isPrinting, let receipt = currentReceipt { finishPrinting(receipt) }
+    }
+
+    func tearCurrentReceipt() {
+        guard !isBusy, let receipt = currentReceipt else { return }
+        // Detaching the paper never changes the saved document or daily allowance.
+        haptic(.rigid)
+        if profile.settings.shouldPlayPrinterSound(isApplicationActive: isApplicationActive) {
+            printerAudio.play(tearing: true)
+        }
+        guard animatesPaper else {
+            clearPrintedPaper()
+            return
+        }
+        isTearing = true
+        tearingTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 240_000_000)
+            guard !Task.isCancelled, let self, currentReceipt?.id == receipt.id else { return }
+            clearPrintedPaper()
+        }
+    }
+
+    private func clearPrintedPaper() {
+        currentReceipt = nil
+        visibleLineCount = 0
+        offers = []
+        acceptedOfferIDs = []
+        isTearing = false
+    }
+}
+
+/// Short, quiet, synthesized mechanical sounds; no audio files, microphone, or network.
+/// Ambient playback respects the iPhone silent switch and mixes with existing audio.
+private final class PrinterAudioFeedback: NSObject, AVAudioPlayerDelegate {
+    private var player: AVAudioPlayer?
+    private var ownsSession = false
+
+    deinit { stop() }
+
+    func play(tearing: Bool) {
+        stop()
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+            ownsSession = true
+            let audio = try AVAudioPlayer(data: Self.wave(tearing: tearing))
+            audio.numberOfLoops = tearing ? 0 : -1
+            audio.delegate = self
+            audio.volume = 0.22
+            player = audio
+            audio.prepareToPlay()
+            if !audio.play() { stop() }
+        } catch { stop() }
+    }
+
+    func stop() {
+        guard player != nil || ownsSession else { return }
+        player?.stop()
+        player = nil
+        ownsSession = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        if self.player === player { stop() }
+    }
+    func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        if self.player === player { stop() }
+    }
+
+    private static func wave(tearing: Bool) -> Data {
+        let rate = 22_050
+        let count = tearing ? 3_308 : 4_410
+        var data = Data()
+        func ascii(_ text: String) { data.append(contentsOf: text.utf8) }
+        func word<T: FixedWidthInteger>(_ value: T) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        ascii("RIFF"); word(UInt32(36 + count * 2)); ascii("WAVEfmt ")
+        word(UInt32(16)); word(UInt16(1)); word(UInt16(1)); word(UInt32(rate))
+        word(UInt32(rate * 2)); word(UInt16(2)); word(UInt16(16))
+        ascii("data"); word(UInt32(count * 2))
+        var seed: UInt32 = 42
+        for index in 0..<count {
+            seed = 1_664_525 &* seed &+ 1_013_904_223
+            let noise = Double(seed & 0xffff) / 32_768 - 1
+            let position = Double(index) / Double(count)
+            let envelope = tearing ? sin(.pi * position) : pow(max(0, sin(10 * .pi * position)), 8)
+            let sample = noise * envelope * (tearing ? 0.5 : 0.32)
+            word(Int16(sample * Double(Int16.max)))
+        }
+        return data
     }
 }

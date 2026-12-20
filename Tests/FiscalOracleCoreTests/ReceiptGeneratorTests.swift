@@ -69,11 +69,12 @@ final class ReceiptGeneratorTests: XCTestCase {
         XCTAssertTrue(receipt.plainText.contains("CHANCE & PARTNERS LLC"))
     }
 
-    func testOldSettingsWithoutLanguageDefaultToRussian() throws {
+    func testOldSettingsWithoutLanguageFollowSystemLanguage() throws {
         let data = Data(#"{"vibrationEnabled":true,"showOffers":true,"reduceMotion":false,"printSpeed":"normal"}"#.utf8)
         let settings = try JSONDecoder().decode(TerminalSettings.self, from: data)
 
-        XCTAssertEqual(settings.selectedLanguage, .russian)
+        XCTAssertNil(settings.language)
+        XCTAssertEqual(settings.selectedLanguage, AppLanguage.systemLanguage())
     }
 
     func testRareReceiptsPopulateEveryAnomalySlot() throws {

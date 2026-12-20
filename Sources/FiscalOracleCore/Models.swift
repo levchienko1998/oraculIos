@@ -3,6 +3,7 @@ import Foundation
 public enum AppLanguage: String, Codable, CaseIterable, Identifiable {
     case russian
     case english
+    case ukrainian
 
     public var id: String { rawValue }
 
@@ -10,6 +11,7 @@ public enum AppLanguage: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .russian: "Русский"
         case .english: "English"
+        case .ukrainian: "Українська"
         }
     }
 
@@ -17,11 +19,31 @@ public enum AppLanguage: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .russian: "ru_RU"
         case .english: "en_US"
+        case .ukrainian: "uk_UA"
         }
     }
 
-    public func text(russian: String, english: String) -> String {
-        self == .russian ? russian : english
+    /// Follow the user's ordered preferences, falling back to English when unsupported.
+    public static func systemLanguage(preferredLanguages: [String] = Locale.preferredLanguages) -> AppLanguage {
+        for identifier in preferredLanguages {
+            let code = identifier.replacingOccurrences(of: "_", with: "-")
+                .split(separator: "-").first?.lowercased()
+            switch code {
+            case "uk": return .ukrainian
+            case "en": return .english
+            case "ru": return .russian
+            default: continue
+            }
+        }
+        return .english
+    }
+
+    public func text(russian: String, english: String, ukrainian: String) -> String {
+        switch self {
+        case .russian: russian
+        case .english: english
+        case .ukrainian: ukrainian
+        }
     }
 }
 
@@ -132,14 +154,42 @@ public struct ReceiptContent: Equatable {
         classifiedPredictions: ["The important part is known. Everything else remains classified."]
     )
 
+    public static let fallbackUkrainian = ReceiptContent(
+        shops: ["Кіоск випадковостей", "Каса життєвих дрібниць"],
+        cashiers: ["Всесвіт", "Чергова ймовірність"],
+        items: ToneBuckets(
+            positive: ["Маленька перемога", "Запас доброти", "Контрольний вдих"],
+            neutral: ["Незручна розмова", "Майже план", "Кава як життєва опора"],
+            negative: ["Пакет сумнівів", "Знижка на драму", "Внутрішній дедлайн"]
+        ),
+        moods: ["терпимо", "майже нормально", "сумнівно"],
+        predictions: ToneBuckets(
+            positive: ["Сьогодні тобі вдасться зробити один чесний крок уперед."],
+            neutral: ["Не шукай знак. Ти вже тримаєш чек."],
+            negative: ["Не купуй тривогу гуртом. Сьогодні достатньо однієї думки за раз."]
+        ),
+        themes: [],
+        rareNotes: ["РІДКІСНИЙ ЧЕК: каса моргнула першою."],
+        paymentDeclinedPredictions: ["Зайва тривога сьогодні не пройде авторизацію."],
+        fateRefundPredictions: ["Одну давню тривогу буде повернуто постачальнику."],
+        futurePredictions: ["Майбутнє просить не робити висновків із розрядженою батареєю."],
+        serviceDocumentPredictions: ["Факт руху вперед узято до відома."],
+        classifiedPredictions: ["Головне вже відомо. Решта поки засекречена."]
+    )
+
     public static func fallback(for language: AppLanguage) -> ReceiptContent {
-        language == .russian ? .fallback : .fallbackEnglish
+        switch language {
+        case .russian: .fallback
+        case .english: .fallbackEnglish
+        case .ukrainian: .fallbackUkrainian
+        }
     }
 
     public func theme(containing item: String) -> ContentTheme? {
         let canonical = item
             .replacingOccurrences(of: "Скидка: ", with: "")
             .replacingOccurrences(of: "Discount: ", with: "")
+            .replacingOccurrences(of: "Знижка: ", with: "")
         return themes.first { $0.items.all.contains(canonical) }
     }
 
@@ -170,11 +220,11 @@ public enum ReceiptKind: String, Codable, CaseIterable, Identifiable {
     public func checkType(language: AppLanguage) -> String {
         switch self {
         case .regular: ""
-        case .paymentDeclined: language.text(russian: "ОТКЛОНЕНО", english: "DECLINED")
-        case .fateRefund: language.text(russian: "ВОЗВРАТ", english: "REFUND")
-        case .future: language.text(russian: "БУДУЩЕЕ", english: "FUTURE")
-        case .serviceDocument: language.text(russian: "АКТ", english: "REPORT")
-        case .classified: language.text(russian: "НЕ ДЛЯ ВАС", english: "NOT FOR YOU")
+        case .paymentDeclined: language.text(russian: "ОТКЛОНЕНО", english: "DECLINED", ukrainian: "ВІДХИЛЕНО")
+        case .fateRefund: language.text(russian: "ВОЗВРАТ", english: "REFUND", ukrainian: "ПОВЕРНЕННЯ")
+        case .future: language.text(russian: "БУДУЩЕЕ", english: "FUTURE", ukrainian: "МАЙБУТНЄ")
+        case .serviceDocument: language.text(russian: "АКТ", english: "REPORT", ukrainian: "АКТ")
+        case .classified: language.text(russian: "НЕ ДЛЯ ВАС", english: "NOT FOR YOU", ukrainian: "НЕ ДЛЯ ВАС")
         }
     }
 
@@ -187,12 +237,12 @@ public enum ReceiptKind: String, Codable, CaseIterable, Identifiable {
 
     public func title(language: AppLanguage) -> String {
         switch self {
-        case .regular: language.text(russian: "Обычный чек", english: "Regular receipt")
-        case .paymentDeclined: language.text(russian: "Оплата отклонена", english: "Payment declined")
-        case .fateRefund: language.text(russian: "Возврат судьбы", english: "Fate refund")
-        case .future: language.text(russian: "Чек из будущего", english: "Receipt from the future")
-        case .serviceDocument: language.text(russian: "Служебный документ", english: "Service document")
-        case .classified: language.text(russian: "Документ не для вас", english: "Document not for you")
+        case .regular: language.text(russian: "Обычный чек", english: "Regular receipt", ukrainian: "Звичайний чек")
+        case .paymentDeclined: language.text(russian: "Оплата отклонена", english: "Payment declined", ukrainian: "Оплату відхилено")
+        case .fateRefund: language.text(russian: "Возврат судьбы", english: "Fate refund", ukrainian: "Повернення долі")
+        case .future: language.text(russian: "Чек из будущего", english: "Receipt from the future", ukrainian: "Чек із майбутнього")
+        case .serviceDocument: language.text(russian: "Служебный документ", english: "Service document", ukrainian: "Службовий документ")
+        case .classified: language.text(russian: "Документ не для вас", english: "Document not for you", ukrainian: "Документ не для вас")
         }
     }
 
@@ -211,6 +261,7 @@ public struct ReceiptItem: Codable, Equatable, Identifiable {
         self.canonicalName = canonicalName ?? displayName
             .replacingOccurrences(of: "Скидка: ", with: "")
             .replacingOccurrences(of: "Discount: ", with: "")
+            .replacingOccurrences(of: "Знижка: ", with: "")
         self.price = price
     }
 
@@ -305,29 +356,29 @@ public struct ReceiptDocument: Codable, Equatable, Identifiable {
     public var typeLabel: String {
         if kind.isRare { return kind.checkType(language: receiptLanguage) }
         return isDaily
-            ? receiptLanguage.text(russian: "ДЕНЬ", english: "DAILY")
-            : receiptLanguage.text(russian: "БОНУС", english: "BONUS")
+            ? receiptLanguage.text(russian: "ДЕНЬ", english: "DAILY", ukrainian: "ДЕНЬ")
+            : receiptLanguage.text(russian: "БОНУС", english: "BONUS", ukrainian: "БОНУС")
     }
 
     public var textLines: [String] {
         let language = receiptLanguage
         var lines = [
-            language.text(russian: "ООО \"Случайность и Партнеры\"", english: "CHANCE & PARTNERS LLC"),
+            language.text(russian: "ООО \"Случайность и Партнеры\"", english: "CHANCE & PARTNERS LLC", ukrainian: "ТОВ \"Випадковість і Партнери\""),
             shop,
-            "\(language.text(russian: "Кассир", english: "Cashier")): \(cashier)",
-            "\(language.text(russian: "ЧЕК N", english: "RECEIPT No.")) \(number) / \(typeLabel)",
-            "\(language.text(russian: "Дата", english: "Date")): \(dateText)",
+            "\(language.text(russian: "Кассир", english: "Cashier", ukrainian: "Касир")): \(cashier)",
+            "\(language.text(russian: "ЧЕК N", english: "RECEIPT No.", ukrainian: "ЧЕК №")) \(number) / \(typeLabel)",
+            "\(language.text(russian: "Дата", english: "Date", ukrainian: "Дата")): \(dateText)",
             "------------------------------"
         ]
         lines.append(contentsOf: items.map(\.receiptLine))
         lines.append("------------------------------")
         lines.append(contentsOf: notices)
-        lines.append("\(language.text(russian: "ИТОГО", english: "TOTAL")): \(total)")
+        lines.append("\(language.text(russian: "ИТОГО", english: "TOTAL", ukrainian: "РАЗОМ")): \(total)")
         if let payment {
-            lines.append("\(language.text(russian: "ОПЛАТА", english: "PAYMENT")): \(payment)")
+            lines.append("\(language.text(russian: "ОПЛАТА", english: "PAYMENT", ukrainian: "ОПЛАТА")): \(payment)")
         }
         lines.append("")
-        lines.append(language.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:"))
+        lines.append(language.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:", ukrainian: "ПЕРЕДБАЧЕННЯ:"))
         lines.append(prediction)
         lines.append("")
         lines.append(footer)
@@ -335,7 +386,7 @@ public struct ReceiptDocument: Codable, Equatable, Identifiable {
     }
 
     public var plainText: String {
-        let canceledLabel = receiptLanguage.text(russian: "[ОТМЕНЕНО]", english: "[CANCELED]")
+        let canceledLabel = receiptLanguage.text(russian: "[ОТМЕНЕНО]", english: "[CANCELED]", ukrainian: "[СКАСОВАНО]")
         return textLines.enumerated().map { index, line in
             isCanceledLine(at: index) ? "\(canceledLabel) \(line)" : line
         }.joined(separator: "\n")
@@ -354,9 +405,9 @@ public enum PrintSpeed: String, Codable, CaseIterable, Identifiable {
 
     public func title(language: AppLanguage) -> String {
         switch self {
-        case .slow: language.text(russian: "МЕДЛЕННО", english: "SLOW")
-        case .normal: language.text(russian: "ОБЫЧНО", english: "NORMAL")
-        case .instant: language.text(russian: "СРАЗУ", english: "INSTANT")
+        case .slow: language.text(russian: "МЕДЛЕННО", english: "SLOW", ukrainian: "ПОВІЛЬНО")
+        case .normal: language.text(russian: "ОБЫЧНО", english: "NORMAL", ukrainian: "ЗВИЧАЙНО")
+        case .instant: language.text(russian: "СРАЗУ", english: "INSTANT", ukrainian: "ОДРАЗУ")
         }
     }
 }
@@ -367,12 +418,32 @@ public struct TerminalSettings: Codable, Equatable {
     public var reduceMotion = false
     public var printSpeed: PrintSpeed = .normal
     public var language: AppLanguage?
+    public var printerSound: Bool?
 
     public init() {}
 
     public var selectedLanguage: AppLanguage {
-        get { language ?? .russian }
+        get { language ?? AppLanguage.systemLanguage() }
         set { language = newValue }
+    }
+
+    public var printerSoundEnabled: Bool {
+        get { printerSound ?? false }
+        set { printerSound = newValue }
+    }
+
+    public func shouldAnimatePrinting(systemReduceMotion: Bool) -> Bool {
+        !reduceMotion && !systemReduceMotion && printSpeed != .instant
+    }
+
+    public func shouldPlayPrinterSound(isApplicationActive: Bool) -> Bool {
+        printerSoundEnabled && isApplicationActive
+    }
+}
+
+public enum PrinterInteraction {
+    public static func shouldTear(horizontal: Double, vertical: Double, isPrinting: Bool) -> Bool {
+        !isPrinting && abs(horizontal) >= 90 && abs(horizontal) > abs(vertical) * 1.5
     }
 }
 
@@ -499,7 +570,7 @@ public enum ReceiptDates {
     public static func receiptDate(_ date: Date, language: AppLanguage = .russian) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: language.localeIdentifier)
-        formatter.dateFormat = language == .russian ? "dd.MM.yyyy HH:mm" : "MM/dd/yyyy h:mm a"
+        formatter.dateFormat = language == .english ? "MM/dd/yyyy h:mm a" : "dd.MM.yyyy HH:mm"
         return formatter.string(from: date)
     }
 }

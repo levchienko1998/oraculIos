@@ -10,7 +10,7 @@ enum ReceiptImageRenderer {
         let bodyFont = UIFont.monospacedSystemFont(ofSize: 29, weight: .regular)
         let boldFont = UIFont.monospacedSystemFont(ofSize: 29, weight: .bold)
         let lineSpacing: CGFloat = 9
-        let forecastLabel = receipt.receiptLanguage.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:")
+        let forecastLabel = receipt.receiptLanguage.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:", ukrainian: "ПЕРЕДБАЧЕННЯ:")
 
         let measured = receipt.textLines.enumerated().map { index, line -> CGFloat in
             let font = index == 0 || line == forecastLabel || receipt.notices.contains(line) ? boldFont : bodyFont
