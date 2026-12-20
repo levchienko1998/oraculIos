@@ -135,32 +135,77 @@ public struct ReceiptGenerator {
         self.language = language
     }
 
+    private struct ReceiptPool {
+        let shop: String
+        let items: ToneBuckets
+        let predictions: ToneBuckets
+    }
+
+    private func receiptPool(for settings: TerminalSettings, at date: Date) -> ReceiptPool? {
+        let choice = settings.receiptTheme.resolved(at: date)
+        let support = settings.supportModeEnabled
+        guard support || choice != nil else { return nil }
+        let theme = content.themes.first { candidate in
+            guard candidate.key == choice?.rawValue else { return false }
+            if support { return !candidate.items.positive.isEmpty && !candidate.predictions.positive.isEmpty }
+            return !candidate.items.isEmpty && !candidate.predictions.isEmpty
+        }
+
+        let shop: String
+        if theme != nil, let choice {
+            shop = language.text(russian: "Тема: ", english: "Theme: ", ukrainian: "Тема: ") + choice.title(language: language)
+        } else if support {
+            shop = language.text(russian: "Касса добрых мелочей", english: "Little Kindnesses", ukrainian: "Каса добрих дрібниць")
+        } else {
+            return nil
+        }
+        let items = theme?.items ?? content.items
+        let predictions = theme?.predictions ?? content.predictions
+        guard support else { return ReceiptPool(shop: shop, items: items, predictions: predictions) }
+
+        // Limit the entire pool, not just the weights: fallback after exhaustion
+        // must not bring back negative or neutral items or forecasts.
+        let fallback = ReceiptContent.fallback(for: language)
+        return ReceiptPool(
+            shop: shop,
+            items: ToneBuckets(positive: items.positive.isEmpty ? fallback.items.positive : items.positive),
+            predictions: ToneBuckets(positive: predictions.positive.isEmpty ? fallback.predictions.positive : predictions.positive)
+        )
+    }
+
     public func generate<R: OracleRandomSource>(
         daily: Bool,
         profile: inout OracleProfile,
         now: Date = Date(),
         random: inout R
     ) -> ReceiptDocument {
-        let probeTheme = pickProbeTheme(profile: &profile, now: now, random: &random)
-        let kind = pickKind(daily: daily, profile: &profile, random: &random)
+        let support = profile.settings.supportModeEnabled
+        let pool = receiptPool(for: profile.settings, at: now)
+        let probeTheme = pool == nil ? pickProbeTheme(profile: &profile, now: now, random: &random) : nil
+        let kind: ReceiptKind = support ? .regular : pickKind(daily: daily, profile: &profile, random: &random)
         let number = String(1_000 + random.nextInt(upperBound: 9_000))
-        let cashier = pick(
-            content.cashiers,
-            random: &random,
-            fallback: language.text(russian: "Вселенная", english: "The Universe", ukrainian: "Всесвіт")
-        )
+        let cashier = support
+            ? language.text(russian: "Друг на смене", english: "A friend on duty", ukrainian: "Друг на зміні")
+            : pick(
+                content.cashiers,
+                random: &random,
+                fallback: language.text(russian: "Вселенная", english: "The Universe", ukrainian: "Всесвіт")
+            )
+        let themedPrediction = pool.map {
+            pickPrediction(from: $0.predictions, profile: &profile, now: now, random: &random)
+        }
         let document: ReceiptDocument
 
         switch kind {
         case .regular:
             let count = 4 + random.nextInt(upperBound: 2)
-            let items = pickItems(count: count, probeTheme: probeTheme, profile: &profile, random: &random)
-            let pickedPrediction = pickPrediction(profile: &profile, now: now, random: &random)
+            let items = pickItems(count: count, probeTheme: probeTheme, pool: pool?.items, profile: &profile, random: &random)
+            let pickedPrediction = themedPrediction ?? pickPrediction(profile: &profile, now: now, random: &random)
             document = ReceiptDocument(
                 createdAt: now,
                 kind: .regular,
                 isDaily: daily,
-                shop: pick(
+                shop: pool?.shop ?? pick(
                     content.shops,
                     random: &random,
                     fallback: language.text(russian: "Киоск случайностей", english: "Kiosk of Coincidences", ukrainian: "Кіоск випадковостей")
@@ -170,14 +215,18 @@ public struct ReceiptGenerator {
                 dateText: ReceiptDates.receiptDate(now, language: language),
                 items: items,
                 notices: [],
-                total: pick(
+                total: support ? language.text(russian: "один шаг за раз", english: "one step at a time", ukrainian: "один крок за раз") : pick(
                     content.moods,
                     random: &random,
                     fallback: language.text(russian: "терпимо", english: "acceptable", ukrainian: "терпимо")
                 ),
-                payment: language.text(russian: "принято без понимания", english: "accepted without understanding", ukrainian: "прийнято без розуміння"),
+                payment: support
+                    ? language.text(russian: "не требуется", english: "not required", ukrainian: "не потрібна")
+                    : language.text(russian: "принято без понимания", english: "accepted without understanding", ukrainian: "прийнято без розуміння"),
                 prediction: pickedPrediction.text,
-                footer: language.text(
+                footer: support ? language.text(
+                    russian: "Можно идти в своём темпе.", english: "Go at your own pace.", ukrainian: "Можна йти у своєму темпі."
+                ) : language.text(
                     russian: "Спасибо, что выбрали случайность.",
                     english: "Thank you for choosing chance.", ukrainian: "Дякуємо, що обрали випадковість."
                 ),
@@ -196,18 +245,18 @@ public struct ReceiptGenerator {
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Терминал отказанных операций", english: "Declined Transactions Terminal", ukrainian: "Термінал відхилених операцій"),
+                shop: pool?.shop ?? language.text(russian: "Терминал отказанных операций", english: "Declined Transactions Terminal", ukrainian: "Термінал відхилених операцій"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(now, language: language),
-                items: pickItems(count: count, probeTheme: probeTheme, profile: &profile, random: &random),
+                items: pickItems(count: count, probeTheme: probeTheme, pool: pool?.items, profile: &profile, random: &random),
                 notices: [
                     language.text(russian: "ОПЛАТА ОТКЛОНЕНА", english: "PAYMENT DECLINED", ukrainian: "ОПЛАТУ ВІДХИЛЕНО"),
                     "\(language.text(russian: "ПРИЧИНА", english: "REASON", ukrainian: "ПРИЧИНА")): \(reason)"
                 ],
                 total: language.text(russian: "действие не требуется", english: "no action required", ukrainian: "дія не потрібна"),
                 payment: nil,
-                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                prediction: themedPrediction?.text ?? pickRarePrediction(kind: kind, profile: &profile, random: &random),
                 footer: language.text(
                     russian: "Спасибо, что не оплатили лишнее.",
                     english: "Thank you for not paying for the unnecessary.", ukrainian: "Дякуємо, що не оплатили зайве."
@@ -222,15 +271,15 @@ public struct ReceiptGenerator {
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Отдел возврата судьбы", english: "Fate Returns Department", ukrainian: "Відділ повернення долі"),
+                shop: pool?.shop ?? language.text(russian: "Отдел возврата судьбы", english: "Fate Returns Department", ukrainian: "Відділ повернення долі"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(now, language: language),
-                items: pickItems(count: count, probeTheme: probeTheme, profile: &profile, price: "-0.00", random: &random),
+                items: pickItems(count: count, probeTheme: probeTheme, pool: pool?.items, profile: &profile, price: "-0.00", random: &random),
                 notices: [language.text(russian: "ВОЗВРАТ СУДЬБЫ", english: "FATE REFUND", ukrainian: "ПОВЕРНЕННЯ ДОЛІ")],
                 total: language.text(russian: "тревога возвращена поставщику", english: "anxiety returned to supplier", ukrainian: "тривогу повернуто постачальнику"),
                 payment: language.text(russian: "аннулировано без объяснений", english: "voided without explanation", ukrainian: "анульовано без пояснень"),
-                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                prediction: themedPrediction?.text ?? pickRarePrediction(kind: kind, profile: &profile, random: &random),
                 footer: language.text(russian: "Спасибо, что сохранили чек.", english: "Thank you for keeping the receipt.", ukrainian: "Дякуємо, що зберегли чек."),
                 language: language
             )
@@ -246,11 +295,11 @@ public struct ReceiptGenerator {
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Касса из будущего", english: "Checkout from the Future", ukrainian: "Каса з майбутнього"),
+                shop: pool?.shop ?? language.text(russian: "Касса из будущего", english: "Checkout from the Future", ukrainian: "Каса з майбутнього"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(futureDate, language: language),
-                items: pickItems(count: 4, probeTheme: probeTheme, profile: &profile, random: &random),
+                items: pickItems(count: 4, probeTheme: probeTheme, pool: pool?.items, profile: &profile, random: &random),
                 notices: [
                     language.text(russian: "ЧЕК ИЗ БУДУЩЕГО", english: "RECEIPT FROM THE FUTURE", ukrainian: "ЧЕК ІЗ МАЙБУТНЬОГО"),
                     language.text(
@@ -260,7 +309,7 @@ public struct ReceiptGenerator {
                 ],
                 total: language.text(russian: "будет понятнее позже", english: "it will make sense later", ukrainian: "згодом стане зрозуміліше"),
                 payment: nil,
-                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                prediction: themedPrediction?.text ?? pickRarePrediction(kind: kind, profile: &profile, random: &random),
                 footer: language.text(
                     russian: "Спасибо, что дождались заранее.",
                     english: "Thank you for waiting ahead of schedule.", ukrainian: "Дякуємо, що дочекалися заздалегідь."
@@ -270,7 +319,9 @@ public struct ReceiptGenerator {
             recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
 
         case .serviceDocument:
-            let items = (0..<2).map { _ in
+            let items = pool.map {
+                pickItems(count: 2, probeTheme: nil, pool: $0.items, profile: &profile, random: &random)
+            } ?? (0..<2).map { _ in
                 let value = pick(
                     serviceActs,
                     random: &random,
@@ -287,7 +338,7 @@ public struct ReceiptGenerator {
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Служебный отдел Вселенной", english: "Universe Service Department", ukrainian: "Службовий відділ Всесвіту"),
+                shop: pool?.shop ?? language.text(russian: "Служебный отдел Вселенной", english: "Universe Service Department", ukrainian: "Службовий відділ Всесвіту"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(now, language: language),
@@ -298,7 +349,7 @@ public struct ReceiptGenerator {
                 ],
                 total: language.text(russian: "акт принят к сведению", english: "report acknowledged", ukrainian: "акт узято до відома"),
                 payment: nil,
-                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                prediction: themedPrediction?.text ?? pickRarePrediction(kind: kind, profile: &profile, random: &random),
                 footer: language.text(
                     russian: "Подпись: Дежурная вероятность.",
                     english: "Signed: Probability on Duty.", ukrainian: "Підпис: Чергова ймовірність."
@@ -308,7 +359,9 @@ public struct ReceiptGenerator {
             recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
 
         case .classified:
-            let items = (0..<4).map { _ in
+            let items = pool.map {
+                pickItems(count: 4, probeTheme: nil, pool: $0.items, profile: &profile, random: &random)
+            } ?? (0..<4).map { _ in
                 let value = pick(
                     classifiedLines,
                     random: &random,
@@ -320,7 +373,7 @@ public struct ReceiptGenerator {
                 createdAt: now,
                 kind: kind,
                 isDaily: daily,
-                shop: language.text(russian: "Архив закрытых чеков", english: "Classified Receipt Archive", ukrainian: "Архів закритих чеків"),
+                shop: pool?.shop ?? language.text(russian: "Архив закрытых чеков", english: "Classified Receipt Archive", ukrainian: "Архів закритих чеків"),
                 cashier: cashier,
                 number: number,
                 dateText: ReceiptDates.receiptDate(now, language: language),
@@ -331,7 +384,7 @@ public struct ReceiptGenerator {
                 ],
                 total: language.text(russian: "достаточно знать главное", english: "the essential part is enough", ukrainian: "достатньо знати головне"),
                 payment: nil,
-                prediction: pickRarePrediction(kind: kind, profile: &profile, random: &random),
+                prediction: themedPrediction?.text ?? pickRarePrediction(kind: kind, profile: &profile, random: &random),
                 footer: language.text(
                     russian: "Спасибо, что не вскрыли лишнее.",
                     english: "Thank you for not opening anything unnecessary.", ukrainian: "Дякуємо, що не відкрили зайвого."
@@ -349,7 +402,7 @@ public struct ReceiptGenerator {
         profile: OracleProfile,
         random: inout R
     ) -> [ReceiptOffer] {
-        guard !content.themes.isEmpty else { return [] }
+        guard !profile.settings.supportModeEnabled, !content.themes.isEmpty else { return [] }
         let existing = Set(receipt.items.map(\.canonicalName))
         var availableThemes = content.themes
         var offers: [ReceiptOffer] = []
@@ -441,17 +494,19 @@ public struct ReceiptGenerator {
     private func pickItems<R: OracleRandomSource>(
         count: Int,
         probeTheme: ContentTheme?,
+        pool: ToneBuckets?,
         profile: inout OracleProfile,
         price: String = "0.00",
         random: inout R
     ) -> [ReceiptItem] {
         var selected: [String] = []
-        let target = min(count, max(1, content.items.all.count))
+        let buckets = pool ?? content.items
+        let target = min(count, Set(buckets.all).count)
         var attempts = 0
         while selected.count < target && attempts < target * 20 {
-            let tone = weightedTone(weights: [.positive: 25, .neutral: 55, .negative: 20], buckets: content.items, random: &random)
-            let pool = content.items[tone]
-            if let item = weightedItem(from: pool, excluding: selected, profile: profile, random: &random) {
+            let tone = weightedTone(weights: [.positive: 25, .neutral: 55, .negative: 20], buckets: buckets, random: &random)
+            let options = buckets[tone].allSatisfy(selected.contains) ? buckets.all : buckets[tone]
+            if let item = weightedItem(from: options, excluding: selected, profile: profile, random: &random) {
                 selected.append(item)
             }
             attempts += 1
@@ -510,6 +565,7 @@ public struct ReceiptGenerator {
     }
 
     private func pickPrediction<R: OracleRandomSource>(
+        from pool: ToneBuckets? = nil,
         profile: inout OracleProfile,
         now: Date,
         random: inout R
@@ -524,11 +580,16 @@ public struct ReceiptGenerator {
         if profile.extraReceiptCount >= 5 { weights[.neutral, default: 0] += 6 }
         weights[.negative] = min(weights[.negative] ?? 0, 25)
 
-        var tone = weightedTone(weights: weights, buckets: content.predictions, random: &random)
-        var candidates = content.predictions[tone].filter { !profile.recentPredictions.contains($0) }
+        let buckets = pool ?? content.predictions
+        // Themed and supportive pools can be smaller than the 30-entry history.
+        // Always leave at least one candidate outside the exclusion window.
+        let window = pool == nil ? 30 : max(0, Set(buckets.all).count - 1)
+        let excluded = Set(profile.recentPredictions.prefix(window))
+        var tone = weightedTone(weights: weights, buckets: buckets, random: &random)
+        var candidates = buckets[tone].filter { !excluded.contains($0) }
         if candidates.isEmpty {
             for fallbackTone in Tone.allCases where fallbackTone != tone {
-                let fallback = content.predictions[fallbackTone].filter { !profile.recentPredictions.contains($0) }
+                let fallback = buckets[fallbackTone].filter { !excluded.contains($0) }
                 if !fallback.isEmpty {
                     tone = fallbackTone
                     candidates = fallback
@@ -536,7 +597,7 @@ public struct ReceiptGenerator {
                 }
             }
         }
-        if candidates.isEmpty { candidates = content.predictions[tone] }
+        if candidates.isEmpty { candidates = buckets[tone] }
         let text = pick(
             candidates,
             random: &random,

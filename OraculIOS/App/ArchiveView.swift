@@ -4,10 +4,9 @@ struct ArchiveView: View {
     @ObservedObject var viewModel: OracleViewModel
     let language: AppLanguage
     let onOpen: (ReceiptDocument) -> Void
-    let onShare: (ReceiptDocument) -> SharePayload
 
     @Environment(\.dismiss) private var dismiss
-    @State private var sharePayload: SharePayload?
+    @State private var receiptToShare: ReceiptDocument?
     @State private var query = ""
     @State private var favoritesOnly = false
     @State private var rareOnly = false
@@ -24,9 +23,7 @@ struct ArchiveView: View {
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         archiveFilters
-                        if query.isEmpty && !favoritesOnly && !rareOnly {
-                            anomalyRegistry
-                        }
+                        AnomalyCollectionLink(viewModel: viewModel, language: language, onOpen: onOpen)
                         if profile.history.isEmpty {
                             emptyArchive
                         } else if receipts.isEmpty {
@@ -51,8 +48,8 @@ struct ArchiveView: View {
                 }
             }
         }
-        .sheet(item: $sharePayload) { payload in
-            ShareSheet(items: payload.items)
+        .sheet(item: $receiptToShare) { receipt in
+            ReceiptSharePreview(receipt: receipt, language: language, onShare: viewModel.recordShare)
         }
     }
 
@@ -118,70 +115,6 @@ struct ArchiveView: View {
         .frame(maxWidth: .infinity)
         .padding(24)
         .background(ReceiptPaperShape().fill(OracleTheme.paper))
-    }
-
-    private var anomalyRegistry: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(language.text(russian: "РЕЕСТР АНОМАЛИЙ", english: "ANOMALY REGISTRY", ukrainian: "РЕЄСТР АНОМАЛІЙ"))
-                        .font(.system(size: 14, weight: .black, design: .monospaced))
-                    Text(language.text(
-                        russian: "ОБНАРУЖЕНО \(foundAnomalyCount) ИЗ \(ReceiptKind.rareCases.count)",
-                        english: "FOUND \(foundAnomalyCount) OF \(ReceiptKind.rareCases.count)", ukrainian: "ЗНАЙДЕНО \(foundAnomalyCount) ІЗ \(ReceiptKind.rareCases.count)"
-                    ))
-                        .font(.system(size: 9, weight: .medium, design: .monospaced))
-                        .foregroundStyle(OracleTheme.muted)
-                }
-                Spacer()
-                Text("\(foundAnomalyCount)/\(ReceiptKind.rareCases.count)")
-                    .font(.system(size: 18, weight: .black, design: .monospaced))
-                    .foregroundStyle(OracleTheme.teal)
-            }
-
-            ForEach(ReceiptKind.rareCases) { kind in
-                let progress = profile.anomaly(for: kind)
-                HStack(spacing: 10) {
-                    Text(kind.anomalyCode)
-                        .font(.system(size: 9, weight: .bold, design: .monospaced))
-                        .foregroundStyle(progress.count > 0 ? OracleTheme.yellow : OracleTheme.muted.opacity(0.5))
-                        .frame(width: 34, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(progress.count > 0 ? kind.title(language: language).uppercased() : "???")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        if progress.count > 0 {
-                            Text(language.text(
-                                russian: "НАЙДЕНО: \(progress.count) · \(progress.lastDate)",
-                                english: "FOUND: \(progress.count) · \(progress.lastDate)", ukrainian: "ЗНАЙДЕНО: \(progress.count) · \(progress.lastDate)"
-                            ))
-                                .font(.system(size: 8.5, design: .monospaced))
-                                .foregroundStyle(OracleTheme.muted)
-                        } else {
-                            Text(language.text(
-                                russian: "ДОКУМЕНТ ЕЩЕ НЕ ПОПАДАЛСЯ",
-                                english: "DOCUMENT NOT YET DISCOVERED", ukrainian: "ДОКУМЕНТ ЩЕ НЕ ЗНАЙДЕНО"
-                            ))
-                                .font(.system(size: 8.5, design: .monospaced))
-                                .foregroundStyle(OracleTheme.muted.opacity(0.55))
-                        }
-                    }
-                    Spacer()
-                    Image(systemName: progress.count > 0 ? "checkmark.seal.fill" : "lock.fill")
-                        .foregroundStyle(progress.count > 0 ? OracleTheme.teal : OracleTheme.muted.opacity(0.35))
-                }
-                .padding(9)
-                .background(Color.white.opacity(0.045))
-                .clipShape(RoundedRectangle(cornerRadius: 5))
-            }
-        }
-        .foregroundStyle(.white)
-        .padding(14)
-        .background(OracleTheme.panel)
-        .overlay {
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.white.opacity(0.13), lineWidth: 1)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private var emptyArchive: some View {
@@ -258,7 +191,7 @@ struct ArchiveView: View {
                     : language.text(russian: "Добавить в избранное", english: "Add to favorites", ukrainian: "Додати до обраного"))
 
                 Button {
-                    sharePayload = onShare(receipt)
+                    receiptToShare = receipt
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 15, weight: .bold))
@@ -272,9 +205,5 @@ struct ArchiveView: View {
         .padding(14)
         .background(ReceiptPaperShape().fill(OracleTheme.paperColor(for: receipt.kind)))
         .shadow(color: .black.opacity(0.22), radius: 7, y: 4)
-    }
-
-    private var foundAnomalyCount: Int {
-        ReceiptKind.rareCases.filter { profile.anomaly(for: $0).count > 0 }.count
     }
 }

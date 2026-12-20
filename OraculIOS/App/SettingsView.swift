@@ -67,8 +67,9 @@ struct SettingsView: View {
                 Alert(
                     title: Text(language.text(russian: "ОЧИСТКА КАССЫ", english: "CLEAR REGISTER", ukrainian: "ОЧИЩЕННЯ КАСИ")),
                     message: Text(language.text(
-                        russian: "Удалить все сохраненные чеки, включая избранное, и прогресс реестра аномалий? Отменить эту операцию нельзя.",
-                        english: "Delete every saved receipt, including favorites, and all anomaly progress? This cannot be undone.", ukrainian: "Видалити всі збережені чеки, включно з обраними, і весь прогрес реєстру аномалій? Цю дію неможливо скасувати."
+                        russian: "Удалить все сохранённые чеки, включая избранное, а также коллекцию аномалий и открытые значки? Отменить это нельзя.",
+                        english: "Delete all receipts, including favorites, along with the anomaly collection and unlocked badges? This cannot be undone.",
+                        ukrainian: "Видалити всі збережені чеки, включно з обраними, а також колекцію аномалій і відкриті значки? Цю дію неможливо скасувати."
                     )),
                     primaryButton: .destructive(Text(language.text(russian: "ОЧИСТИТЬ", english: "CLEAR", ukrainian: "ОЧИСТИТИ"))) {
                         viewModel.clearArchive()
@@ -93,6 +94,55 @@ struct SettingsView: View {
             }
         }
         .foregroundStyle(.white)
+    }
+
+    private func themeTitle(_ theme: ReceiptTheme) -> String {
+        let title = theme.title(language: language)
+        guard theme == .daily, let today = theme.resolved(at: Date()) else { return title }
+        return title + " · " + today.title(language: language)
+    }
+
+    private var receiptOptions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                let label = language.text(russian: "Тема чека", english: "Receipt theme", ukrainian: "Тема чека")
+                Text(label.uppercased())
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                Picker(label, selection: $viewModel.profile.settings.receiptTheme) {
+                    ForEach(ReceiptTheme.allCases) { theme in
+                        Text(themeTitle(theme)).tag(theme)
+                    }
+                }
+                .pickerStyle(.menu)
+                .tint(OracleTheme.yellow)
+                .accessibilityIdentifier("receipt-theme")
+                Text(language.text(
+                    russian: "Тема меняет позиции и предсказание только в новых чеках. Тема дня меняется в полночь.",
+                    english: "Themes change the items and forecast on new receipts only. The daily theme changes at midnight.",
+                    ukrainian: "Тема змінює позиції та передбачення лише в нових чеках. Тема дня змінюється опівночі."
+                ))
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(OracleTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(13)
+            divider
+            terminalToggle(
+                language.text(russian: "РЕЖИМ ПОДДЕРЖКИ", english: "SUPPORT MODE", ukrainian: "РЕЖИМ ПІДТРИМКИ"),
+                isOn: $viewModel.profile.settings.supportModeEnabled
+            )
+            .accessibilityIdentifier("support-mode")
+            Text(language.text(
+                russian: "Только добрые позиции и предсказания. Аномалии и дополнительные предложения на паузе.",
+                english: "Only positive items and encouraging forecasts. Anomalies and recommendations are paused.",
+                ukrainian: "Лише добрі позиції та підбадьорливі передбачення. Аномалії й додаткові пропозиції на паузі."
+            ))
+            .font(.system(.caption, design: .monospaced))
+            .foregroundStyle(OracleTheme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 13)
+            .padding(.bottom, 13)
+        }
     }
 
     private var settingsPanel: some View {
@@ -126,6 +176,10 @@ struct SettingsView: View {
             }
             .padding(13)
             divider
+            receiptOptions
+            divider
+            DailyReminderView(viewModel: viewModel)
+            divider
             terminalToggle(
                 language.text(russian: "ВИБРАЦИЯ КЛАВИШ", english: "KEY HAPTICS", ukrainian: "ВІБРАЦІЯ КЛАВІШ"),
                 isOn: $viewModel.profile.settings.vibrationEnabled
@@ -143,8 +197,12 @@ struct SettingsView: View {
             divider
             terminalToggle(
                 language.text(russian: "ДОПТОВАРЫ В ЧЕКЕ", english: "RECEIPT RECOMMENDATIONS", ukrainian: "ДОДАТКОВІ ТОВАРИ В ЧЕКУ"),
-                isOn: $viewModel.profile.settings.showOffers
+                isOn: Binding(
+                    get: { !viewModel.profile.settings.supportModeEnabled && viewModel.profile.settings.showOffers },
+                    set: { viewModel.profile.settings.showOffers = $0 }
+                )
             )
+            .disabled(viewModel.profile.settings.supportModeEnabled)
             divider
             terminalToggle(
                 language.text(russian: "УМЕНЬШИТЬ АНИМАЦИЮ", english: "REDUCE MOTION", ukrainian: "ЗМЕНШИТИ РУХ"),
@@ -201,7 +259,7 @@ struct SettingsView: View {
             Button {
                 confirmation = .clearArchive
             } label: {
-                Text(language.text(russian: "ОЧИСТИТЬ АРХИВ И РЕЕСТР", english: "CLEAR ARCHIVE AND REGISTRY", ukrainian: "ОЧИСТИТИ АРХІВ І РЕЄСТР"))
+                Text(language.text(russian: "ОЧИСТИТЬ АРХИВ И КОЛЛЕКЦИЮ", english: "CLEAR ARCHIVE AND COLLECTION", ukrainian: "ОЧИСТИТИ АРХІВ І КОЛЕКЦІЮ"))
                     .font(.system(size: 11, weight: .black, design: .monospaced))
                     .frame(maxWidth: .infinity)
                     .frame(height: 46)

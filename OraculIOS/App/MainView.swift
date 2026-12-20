@@ -8,17 +8,13 @@ private enum PresentedSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-struct SharePayload: Identifiable {
-    let id = UUID()
-    let items: [Any]
-}
-
 struct MainView: View {
+    @EnvironmentObject private var reminderDelegate: ReminderDelegate
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @StateObject private var viewModel = OracleViewModel()
     @State private var presentedSheet: PresentedSheet?
-    @State private var sharePayload: SharePayload?
+    @State private var receiptToShare: ReceiptDocument?
     @GestureState private var tearDrag: CGFloat = 0
 
     private var language: AppLanguage { viewModel.profile.settings.selectedLanguage }
@@ -28,10 +24,17 @@ struct MainView: View {
             OracleTheme.background.ignoresSafeArea()
             VStack(spacing: 10) {
                 topControls
-                Text(language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"))
-                    .font(.system(size: 21, weight: .black, design: .rounded))
-                    .foregroundStyle(.white)
-                    .minimumScaleFactor(0.8)
+                HStack(spacing: 8) {
+                    Text(language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"))
+                        .font(.system(size: 21, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    if let badge = viewModel.profile.activeAnomalyBadge {
+                        AnomalyBadge(kind: badge)
+                            .accessibilityLabel(badge.title(language: language))
+                    }
+                }
 
                 if viewModel.isPrinting {
                     Text(language.text(
@@ -115,6 +118,15 @@ struct MainView: View {
             if phase == .active { viewModel.refreshDay() }
         }
         .onChange(of: systemReduceMotion) { viewModel.updateSystemReduceMotion($0) }
+        .onOpenURL { url in
+            guard url == WidgetSnapshot.dailyURL else { return }
+            showDailyReceipt()
+        }
+        .task(id: reminderDelegate.openDaily) {
+            guard reminderDelegate.openDaily else { return }
+            showDailyReceipt()
+            reminderDelegate.openDaily = false
+        }
         .onChange(of: viewModel.profile.settings) { _ in viewModel.saveSettings() }
         .onChange(of: presentedSheet) { sheet in
             if sheet != nil { viewModel.settlePrinting() }
@@ -144,8 +156,7 @@ struct MainView: View {
                     onOpen: { receipt in
                         viewModel.openArchivedReceipt(receipt)
                         presentedSheet = nil
-                    },
-                    onShare: makeSharePayload
+                    }
                 )
             case .settings:
                 SettingsView(viewModel: viewModel)
@@ -162,11 +173,17 @@ struct MainView: View {
                 .presentationDetents([.medium, .large])
             }
         }
-        .sheet(item: $sharePayload) { payload in
-            ShareSheet(items: payload.items)
+        .sheet(item: $receiptToShare) { receipt in
+            ReceiptSharePreview(receipt: receipt, language: language, onShare: viewModel.recordShare)
         }
         .environment(\.terminalReduceMotion, viewModel.profile.settings.reduceMotion)
         .environment(\.locale, Locale(identifier: language.localeIdentifier))
+    }
+
+    private func showDailyReceipt() {
+        presentedSheet = nil
+        receiptToShare = nil
+        viewModel.openDailyIfAvailable()
     }
 
     private var topControls: some View {
@@ -224,15 +241,30 @@ struct MainView: View {
         .frame(height: 44)
     }
 
+    private var printerTitle: String {
+        let settings = viewModel.profile.settings
+        var labels: [String] = []
+        if let theme = settings.receiptTheme.resolved(at: Date()) {
+            labels.append(theme.title(language: language))
+        }
+        if settings.supportModeEnabled {
+            labels.append(language.text(russian: "Поддержка", english: "Support", ukrainian: "Підтримка"))
+        }
+        if !labels.isEmpty { return labels.joined(separator: " · ").uppercased() }
+        return language.text(russian: "ТЕРМИНАЛ ПРЕДСКАЗАНИЙ", english: "FORECAST TERMINAL", ukrainian: "ТЕРМІНАЛ ПЕРЕДБАЧЕНЬ")
+    }
+
     private var printerHeader: some View {
         ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 8)
                 .fill(OracleTheme.panel)
             RoundedRectangle(cornerRadius: 8)
                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
-            Text(language.text(russian: "ТЕРМИНАЛ ПРЕДСКАЗАНИЙ", english: "FORECAST TERMINAL", ukrainian: "ТЕРМІНАЛ ПЕРЕДБАЧЕНЬ"))
+            Text(printerTitle)
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
-                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .foregroundStyle(viewModel.profile.settings.supportModeEnabled ? OracleTheme.teal : .white)
                 .padding(.bottom, 17)
             Capsule()
                 .fill(.black.opacity(0.78))
@@ -241,7 +273,7 @@ struct MainView: View {
                 .padding(.bottom, 7)
         }
         .frame(height: 50)
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .combine)
     }
 
     private var dailyButton: some View {
@@ -276,7 +308,9 @@ struct MainView: View {
                 color: OracleTheme.yellow,
                 foreground: OracleTheme.ink
             ) {
-                if let receipt = viewModel.currentReceipt { share(receipt) }
+                if let receipt = viewModel.currentReceipt {
+                    receiptToShare = viewModel.profile.history.first { $0.id == receipt.id } ?? receipt
+                }
             }
             .disabled(viewModel.currentReceipt == nil)
 
@@ -311,10 +345,6 @@ struct MainView: View {
         .accessibilityLabel(label)
     }
 
-    private func share(_ receipt: ReceiptDocument) {
-        sharePayload = makeSharePayload(receipt)
-    }
-
     private var tearHandle: some View {
         Button {
             viewModel.tearCurrentReceipt()
@@ -346,21 +376,4 @@ struct MainView: View {
                 }
             })
     }
-
-    private func makeSharePayload(_ receipt: ReceiptDocument) -> SharePayload {
-        let saved = viewModel.profile.history.first(where: { $0.id == receipt.id }) ?? receipt
-        viewModel.recordShare(of: saved)
-        let image = ReceiptImageRenderer.render(saved)
-        return SharePayload(items: [image, saved.plainText])
-    }
-}
-
-struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

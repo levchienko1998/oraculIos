@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import AVFoundation
+import WidgetKit
 
 struct AppMessage: Identifiable {
     let id = UUID()
@@ -20,6 +21,8 @@ final class OracleViewModel: ObservableObject {
     @Published var acceptedOfferIDs: Set<UUID> = []
     @Published private(set) var currentDayKey = ReceiptDates.dayKey(Date())
     @Published var message: AppMessage?
+    @Published var reminderStatus: ReminderStatus = .ready
+    var reminderTask: Task<Void, Never>?
 
     var canceledItemIDs: Set<UUID> { currentReceipt?.canceledItemIDs ?? [] }
     var hasPrintedToday: Bool { profile.lastDailyKey == currentDayKey }
@@ -48,9 +51,7 @@ final class OracleViewModel: ObservableObject {
         generator = ReceiptGenerator(content: content, language: language)
 
         let today = ReceiptDates.dayKey(Date())
-        if profile.lastDailyKey == today,
-           let id = profile.lastDailyReceiptID,
-           let saved = profile.history.first(where: { $0.id == id }) {
+        if let saved = profile.dailyReceipt(for: today) {
             currentReceipt = saved
             visibleLineCount = saved.textLines.count
             offers = profile.settings.showOffers
@@ -73,6 +74,7 @@ final class OracleViewModel: ObservableObject {
     }
 
     deinit {
+        reminderTask?.cancel()
         printingTask?.cancel()
         tearingTask?.cancel()
     }
@@ -84,8 +86,7 @@ final class OracleViewModel: ObservableObject {
         let today = ReceiptDates.dayKey(now)
         currentDayKey = today
         guard profile.lastDailyKey != today else {
-            if let id = profile.lastDailyReceiptID,
-               let saved = profile.history.first(where: { $0.id == id }) {
+            if let saved = profile.dailyReceipt(for: today) {
                 openArchivedReceipt(saved)
                 return
             }
@@ -121,6 +122,7 @@ final class OracleViewModel: ObservableObject {
         currentReceipt = receipt
         profile.addToHistory(receipt)
         repository.save(profile)
+        if receipt.isDaily { updateWidget() }
         offers = []
         acceptedOfferIDs = []
         isPrinting = true
@@ -216,6 +218,12 @@ final class OracleViewModel: ObservableObject {
         haptic(.light)
     }
 
+    func setAnomalyBadge(_ kind: ReceiptKind?) {
+        guard profile.setAnomalyBadge(kind) else { return }
+        repository.save(profile)
+        haptic(.light)
+    }
+
     func toggleFavorite(_ receipt: ReceiptDocument) {
         guard var saved = profile.history.first(where: { $0.id == receipt.id }) else { return }
         saved.isFavorite.toggle()
@@ -227,6 +235,23 @@ final class OracleViewModel: ObservableObject {
 
     func refreshDay(now: Date = Date()) {
         currentDayKey = ReceiptDates.dayKey(now)
+        updateWidget(now: now)
+    }
+
+    private func updateWidget(now: Date = Date()) {
+        if profile.widgetSnapshot(at: now).saveIfChanged() {
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshot.kind)
+        }
+    }
+
+    func openDailyIfAvailable() {
+        refreshDay()
+        guard !isBusy else { return }
+        if let daily = profile.dailyReceipt(for: currentDayKey) {
+            openArchivedReceipt(daily)
+        } else {
+            clearPrintedPaper()
+        }
     }
 
     func saveSettings() {
@@ -246,6 +271,8 @@ final class OracleViewModel: ObservableObject {
         profile.settings.language = language
         reloadGeneratorIfNeeded()
         repository.save(profile)
+        updateWidget()
+        reconcileReminder()
         if let receipt = currentReceipt {
             offers = profile.settings.showOffers
                 ? generator.makeOffers(for: receipt, profile: profile, random: &random)
@@ -285,10 +312,10 @@ final class OracleViewModel: ObservableObject {
         profile.history = []
         profile.lastDailyKey = nil
         profile.lastDailyReceiptID = nil
-        profile.rareReceiptCount = 0
         profile.recentRareKinds = []
         profile.recentRarePredictions = [:]
-        profile.anomalies = [:]
+        profile.clearAnomalyCollection()
+        updateWidget()
         currentReceipt = nil
         visibleLineCount = 0
         offers = []
@@ -299,8 +326,9 @@ final class OracleViewModel: ObservableObject {
         message = AppMessage(
             title: language.text(russian: "КАССА ОЧИЩЕНА", english: "REGISTER CLEARED", ukrainian: "КАСУ ОЧИЩЕНО"),
             body: language.text(
-                russian: "Архив чеков и реестр аномалий удалены.",
-                english: "The receipt archive and anomaly registry were cleared.", ukrainian: "Архів чеків і реєстр аномалій очищено."
+                russian: "Архив чеков и коллекция аномалий очищены. Значок снят.",
+                english: "The receipt archive and anomaly collection were cleared. The badge was removed.",
+                ukrainian: "Архів чеків і колекцію аномалій очищено. Значок знято."
             )
         )
     }
@@ -317,6 +345,7 @@ final class OracleViewModel: ObservableObject {
         let previousLanguage = generator.language
         reloadGeneratorIfNeeded()
         guard previousLanguage != generator.language else { return }
+        reconcileReminder()
         objectWillChange.send()
         if let receipt = currentReceipt {
             offers = profile.settings.showOffers
@@ -343,6 +372,7 @@ final class OracleViewModel: ObservableObject {
         isApplicationActive = active
         if active {
             refreshSystemLanguage()
+            reconcileReminder()
         } else {
             settlePrinting()
             tearingTask?.cancel()

@@ -11,8 +11,9 @@ public struct ProfileRepository {
 
     public func load() -> OracleProfile {
         guard let data = defaults.data(forKey: key),
-              let profile = try? JSONDecoder().decode(OracleProfile.self, from: data)
+              var profile = try? JSONDecoder().decode(OracleProfile.self, from: data)
         else { return OracleProfile() }
+        profile.reconcileAnomalyCollection()
         return profile
     }
 

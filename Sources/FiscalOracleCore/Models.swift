@@ -1,52 +1,5 @@
 import Foundation
 
-public enum AppLanguage: String, Codable, CaseIterable, Identifiable {
-    case russian
-    case english
-    case ukrainian
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .russian: "Русский"
-        case .english: "English"
-        case .ukrainian: "Українська"
-        }
-    }
-
-    public var localeIdentifier: String {
-        switch self {
-        case .russian: "ru_RU"
-        case .english: "en_US"
-        case .ukrainian: "uk_UA"
-        }
-    }
-
-    /// Follow the user's ordered preferences, falling back to English when unsupported.
-    public static func systemLanguage(preferredLanguages: [String] = Locale.preferredLanguages) -> AppLanguage {
-        for identifier in preferredLanguages {
-            let code = identifier.replacingOccurrences(of: "_", with: "-")
-                .split(separator: "-").first?.lowercased()
-            switch code {
-            case "uk": return .ukrainian
-            case "en": return .english
-            case "ru": return .russian
-            default: continue
-            }
-        }
-        return .english
-    }
-
-    public func text(russian: String, english: String, ukrainian: String) -> String {
-        switch self {
-        case .russian: russian
-        case .english: english
-        case .ukrainian: ukrainian
-        }
-    }
-}
-
 public enum Tone: String, Codable, CaseIterable {
     case positive
     case neutral
@@ -412,6 +365,36 @@ public enum PrintSpeed: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+public enum ReceiptTheme: String, CaseIterable, Identifiable {
+    case automatic, daily, gaming, office, school, student
+
+    public var id: String { rawValue }
+
+    public func title(language: AppLanguage) -> String {
+        switch self {
+        case .automatic: language.text(russian: "Авто", english: "Auto", ukrainian: "Авто")
+        case .daily: language.text(russian: "Тема дня", english: "Theme of the day", ukrainian: "Тема дня")
+        case .gaming: language.text(russian: "Игры", english: "Gaming", ukrainian: "Ігри")
+        case .office: language.text(russian: "Офис", english: "Office", ukrainian: "Офіс")
+        case .school: language.text(russian: "Школа", english: "School", ukrainian: "Школа")
+        case .student: language.text(russian: "Студенчество", english: "Student life", ukrainian: "Студентство")
+        }
+    }
+
+    public func resolved(at date: Date, timeZone: TimeZone = .current) -> ReceiptTheme? {
+        switch self {
+        case .automatic: return nil
+        case .daily:
+            // Same civil-day index on both platforms, even on 23- or 25-hour days.
+            let rotation: [ReceiptTheme] = [.gaming, .office, .school, .student]
+            let localSeconds = date.timeIntervalSince1970 + Double(timeZone.secondsFromGMT(for: date))
+            let day = Int(floor(localSeconds / 86_400))
+            return rotation[(day % rotation.count + rotation.count) % rotation.count]
+        default: return self
+        }
+    }
+}
+
 public struct TerminalSettings: Codable, Equatable {
     public var vibrationEnabled = true
     public var showOffers = true
@@ -419,6 +402,10 @@ public struct TerminalSettings: Codable, Equatable {
     public var printSpeed: PrintSpeed = .normal
     public var language: AppLanguage?
     public var printerSound: Bool?
+    private var receiptThemeKey: String?
+    private var supportMode: Bool?
+    private var dailyReminderEnabled: Bool?
+    private var dailyReminderMinutes: Int?
 
     public init() {}
 
@@ -430,6 +417,26 @@ public struct TerminalSettings: Codable, Equatable {
     public var printerSoundEnabled: Bool {
         get { printerSound ?? false }
         set { printerSound = newValue }
+    }
+
+    public var receiptTheme: ReceiptTheme {
+        get { receiptThemeKey.flatMap(ReceiptTheme.init(rawValue:)) ?? .automatic }
+        set { receiptThemeKey = newValue == .automatic ? nil : newValue.rawValue }
+    }
+
+    public var supportModeEnabled: Bool {
+        get { supportMode ?? false }
+        set { supportMode = newValue ? true : nil }
+    }
+
+    public var reminderEnabled: Bool {
+        get { dailyReminderEnabled ?? false }
+        set { dailyReminderEnabled = newValue ? true : nil }
+    }
+
+    public var reminderTime: ReminderTime {
+        get { ReminderTime(minutes: dailyReminderMinutes ?? ReminderTime.defaultMinutes) }
+        set { dailyReminderMinutes = newValue.minutes }
     }
 
     public func shouldAnimatePrinting(systemReduceMotion: Bool) -> Bool {
@@ -478,6 +485,8 @@ public struct OracleProfile: Codable, Equatable {
     public var sharedToneCounts: [String: Int] = [:]
     public var themeScores: [String: Int] = [:]
     public var anomalies: [String: AnomalyProgress] = [:]
+    // The badge is optional in older profiles. An unfamiliar ID must not invalidate the archive.
+    private var anomalyBadgeID: String?
 
     public init() {}
 
@@ -544,6 +553,62 @@ public struct OracleProfile: Codable, Equatable {
     public func anomaly(for kind: ReceiptKind) -> AnomalyProgress {
         anomalies[kind.rawValue] ?? AnomalyProgress()
     }
+
+    public var discoveredAnomalyCount: Int {
+        ReceiptKind.rareCases.filter(isDiscovered).count
+    }
+
+    private func isDiscovered(_ kind: ReceiptKind) -> Bool {
+        kind.isRare && anomaly(for: kind).count > 0
+    }
+
+    public var activeAnomalyBadge: ReceiptKind? {
+        guard let anomalyBadgeID, let kind = ReceiptKind(rawValue: anomalyBadgeID),
+              isDiscovered(kind) else { return nil }
+        return kind
+    }
+
+    @discardableResult
+    public mutating func setAnomalyBadge(_ kind: ReceiptKind?) -> Bool {
+        if let kind, !isDiscovered(kind) { return false }
+        anomalyBadgeID = kind?.rawValue
+        return true
+    }
+
+    public func latestReceipt(for kind: ReceiptKind) -> ReceiptDocument? {
+        guard kind.isRare else { return nil }
+        return history.first { $0.kind == kind }
+    }
+
+    public mutating func clearAnomalyCollection() {
+        anomalies = [:]
+        rareReceiptCount = 0
+        anomalyBadgeID = nil
+    }
+
+    // The generator already counts discoveries. Archived receipts are a lower bound,
+    // not additional finds: older versions kept only the last 25 documents.
+    mutating func reconcileAnomalyCollection() {
+        var seen = Set<UUID>()
+        var counts: [ReceiptKind: Int] = [:]
+        for receipt in history where receipt.kind.isRare {
+            guard seen.insert(receipt.id).inserted else { continue }
+            let kind = receipt.kind
+            counts[kind, default: 0] += 1
+            if counts[kind] == 1 && anomaly(for: kind).lastDate.isEmpty {
+                // History is newest first; the date printed by the future checkout is fictional.
+                anomalies[kind.rawValue, default: AnomalyProgress()].lastDate =
+                    ReceiptDates.receiptDate(receipt.createdAt, language: receipt.receiptLanguage)
+            }
+        }
+        for (kind, count) in counts where count > anomaly(for: kind).count {
+            anomalies[kind.rawValue, default: AnomalyProgress()].count = count
+        }
+        rareReceiptCount = max(rareReceiptCount, seen.count)
+        if let anomalyBadgeID, let kind = ReceiptKind(rawValue: anomalyBadgeID), !isDiscovered(kind) {
+            self.anomalyBadgeID = nil
+        }
+    }
 }
 
 public struct ReceiptOffer: Equatable, Identifiable {
@@ -558,19 +623,5 @@ public struct ReceiptOffer: Equatable, Identifiable {
         self.canonicalName = canonicalName
         self.themeKey = themeKey
         self.discountPercent = discountPercent
-    }
-}
-
-public enum ReceiptDates {
-    public static func dayKey(_ date: Date, calendar: Calendar = .current) -> String {
-        let components = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
-    }
-
-    public static func receiptDate(_ date: Date, language: AppLanguage = .russian) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: language.localeIdentifier)
-        formatter.dateFormat = language == .english ? "MM/dd/yyyy h:mm a" : "dd.MM.yyyy HH:mm"
-        return formatter.string(from: date)
     }
 }

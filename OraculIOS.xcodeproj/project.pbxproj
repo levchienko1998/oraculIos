@@ -14,14 +14,50 @@
 		A10000000000000000000006 /* ArchiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* ArchiveView.swift */; };
 		A10000000000000000000007 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* SettingsView.swift */; };
 		A10000000000000000000008 /* ReceiptImageRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* ReceiptImageRenderer.swift */; };
+		A10000000000000000000013 /* ReceiptSharePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* ReceiptSharePreview.swift */; };
+		A10000000000000000000015 /* AnomalyCollectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* AnomalyCollectionView.swift */; };
+		A10000000000000000000016 /* DailyReminderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* DailyReminderView.swift */; };
+		A10000000000000000000017 /* DailyFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* DailyFeatures.swift */; };
+		A10000000000000000000018 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* WidgetSnapshot.swift */; };
+		A1000000000000000000001A /* ReceiptLocale.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* ReceiptLocale.swift */; };
+		A20000000000000000000000 /* OraculWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* OraculWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A20000000000000000000001 /* OraculWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000001 /* OraculWidget.swift */; };
+		A20000000000000000000002 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* WidgetSnapshot.swift */; };
+		A20000000000000000000004 /* ReceiptLocale.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* ReceiptLocale.swift */; };
+		A20000000000000000000003 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* Localizable.strings */; };
 		A10000000000000000000009 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000009 /* Models.swift */; };
 		A1000000000000000000000A /* ContentLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000A /* ContentLoader.swift */; };
 		A1000000000000000000000B /* ReceiptGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000B /* ReceiptGenerator.swift */; };
 		A1000000000000000000000C /* ProfileRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* ProfileRepository.swift */; };
+		A10000000000000000000014 /* ReceiptSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* ReceiptSharing.swift */; };
 		A1000000000000000000000D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000D /* Assets.xcassets */; };
 		A1000000000000000000000E /* Content in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000E /* Content */; };
 		A1000000000000000000000F /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E20000000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E20000000000000000000001;
+			remoteInfo = OraculWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		C10000000000000000000004 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A20000000000000000000000 /* OraculWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		B10000000000000000000000 /* OraculIOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OraculIOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -33,10 +69,26 @@
 		B10000000000000000000006 /* ArchiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveView.swift; sourceTree = "<group>"; };
 		B10000000000000000000007 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B10000000000000000000008 /* ReceiptImageRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptImageRenderer.swift; sourceTree = "<group>"; };
+		B10000000000000000000013 /* ReceiptSharePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptSharePreview.swift; sourceTree = "<group>"; };
+		B10000000000000000000015 /* AnomalyCollectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnomalyCollectionView.swift; sourceTree = "<group>"; };
+		B10000000000000000000016 /* DailyReminderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReminderView.swift; sourceTree = "<group>"; };
+		B10000000000000000000017 /* DailyFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyFeatures.swift; sourceTree = "<group>"; };
+		B10000000000000000000018 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
+		B1000000000000000000001A /* ReceiptLocale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptLocale.swift; sourceTree = "<group>"; };
+		B1000000000000000000001B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = OraculIOS/Info.plist; sourceTree = SOURCE_ROOT; };
+		B10000000000000000000019 /* OraculIOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OraculIOS/OraculIOS.entitlements; sourceTree = SOURCE_ROOT; };
+		B20000000000000000000000 /* OraculWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OraculWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20000000000000000000001 /* OraculWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OraculWidget.swift; sourceTree = "<group>"; };
+		B20000000000000000000002 /* OraculWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OraculWidget.entitlements; sourceTree = "<group>"; };
+		B20000000000000000000004 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B20000000000000000000005 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B20000000000000000000006 /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = uk.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B20000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B10000000000000000000009 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		B1000000000000000000000A /* ContentLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentLoader.swift; sourceTree = "<group>"; };
 		B1000000000000000000000B /* ReceiptGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptGenerator.swift; sourceTree = "<group>"; };
 		B1000000000000000000000C /* ProfileRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileRepository.swift; sourceTree = "<group>"; };
+		B10000000000000000000014 /* ReceiptSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptSharing.swift; sourceTree = "<group>"; };
 		B1000000000000000000000D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = OraculIOS/Assets.xcassets; sourceTree = SOURCE_ROOT; };
 		B1000000000000000000000E /* Content */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Content; path = Sources/FiscalOracleCore/Resources/Content; sourceTree = SOURCE_ROOT; };
 		B1000000000000000000000F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = OraculIOS/Resources/en.lproj/InfoPlist.strings; sourceTree = SOURCE_ROOT; };
@@ -51,6 +103,12 @@
 			files = ();
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C20000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -60,6 +118,7 @@
 				D10000000000000000000001 /* App */,
 				D10000000000000000000002 /* Core */,
 				D10000000000000000000003 /* Resources */,
+				D20000000000000000000001 /* OraculWidget */,
 				D10000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -74,7 +133,10 @@
 				B10000000000000000000004 /* ReceiptPaperView.swift */,
 				B10000000000000000000006 /* ArchiveView.swift */,
 				B10000000000000000000007 /* SettingsView.swift */,
+				B10000000000000000000016 /* DailyReminderView.swift */,
 				B10000000000000000000008 /* ReceiptImageRenderer.swift */,
+				B10000000000000000000013 /* ReceiptSharePreview.swift */,
+				B10000000000000000000015 /* AnomalyCollectionView.swift */,
 			);
 			path = OraculIOS/App;
 			sourceTree = SOURCE_ROOT;
@@ -86,6 +148,10 @@
 				B1000000000000000000000A /* ContentLoader.swift */,
 				B1000000000000000000000B /* ReceiptGenerator.swift */,
 				B1000000000000000000000C /* ProfileRepository.swift */,
+				B10000000000000000000014 /* ReceiptSharing.swift */,
+				B10000000000000000000017 /* DailyFeatures.swift */,
+				B10000000000000000000018 /* WidgetSnapshot.swift */,
+				B1000000000000000000001A /* ReceiptLocale.swift */,
 			);
 			path = Sources/FiscalOracleCore;
 			sourceTree = SOURCE_ROOT;
@@ -96,6 +162,8 @@
 				B1000000000000000000000D /* Assets.xcassets */,
 				B1000000000000000000000E /* Content */,
 				B10000000000000000000012 /* InfoPlist.strings */,
+				B10000000000000000000019 /* OraculIOS.entitlements */,
+				B1000000000000000000001B /* Info.plist */,
 			);
 			name = Resources;
 			sourceTree = "<group>";
@@ -104,9 +172,21 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000000 /* OraculIOS.app */,
+				B20000000000000000000000 /* OraculWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
+		};
+		D20000000000000000000001 /* OraculWidget */ = {
+			isa = PBXGroup;
+			children = (
+				B20000000000000000000001 /* OraculWidget.swift */,
+				B20000000000000000000003 /* Localizable.strings */,
+				B20000000000000000000007 /* Info.plist */,
+				B20000000000000000000002 /* OraculWidget.entitlements */,
+			);
+			path = OraculWidget;
+			sourceTree = SOURCE_ROOT;
 		};
 /* End PBXGroup section */
 
@@ -118,13 +198,29 @@
 				C10000000000000000000002 /* Sources */,
 				C10000000000000000000001 /* Frameworks */,
 				C10000000000000000000003 /* Resources */,
+				C10000000000000000000004 /* Embed App Extensions */,
 			);
 			buildRules = ();
-			dependencies = ();
+			dependencies = (E20000000000000000000003 /* PBXTargetDependency */);
 			name = OraculIOS;
 			productName = OraculIOS;
 			productReference = B10000000000000000000000 /* OraculIOS.app */;
 			productType = "com.apple.product-type.application";
+		};
+		E20000000000000000000001 /* OraculWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F20000000000000000000002 /* Build configuration list for PBXNativeTarget "OraculWidget" */;
+			buildPhases = (
+				C20000000000000000000002 /* Sources */,
+				C20000000000000000000001 /* Frameworks */,
+				C20000000000000000000003 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = OraculWidget;
+			productName = OraculWidget;
+			productReference = B20000000000000000000000 /* OraculWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -136,7 +232,14 @@
 				LastSwiftUpdateCheck = 1600;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
-					E10000000000000000000001 = { CreatedOnToolsVersion = 16.0; };
+					E10000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = { com.apple.ApplicationGroups.iOS = { enabled = 1; }; };
+					};
+					E20000000000000000000001 = {
+						CreatedOnToolsVersion = 16.0;
+						SystemCapabilities = { com.apple.ApplicationGroups.iOS = { enabled = 1; }; };
+					};
 				};
 			};
 			buildConfigurationList = F10000000000000000000001 /* Build configuration list for PBXProject "OraculIOS" */;
@@ -148,7 +251,10 @@
 			productRefGroup = D10000000000000000000004 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (E10000000000000000000001 /* OraculIOS */);
+			targets = (
+				E10000000000000000000001 /* OraculIOS */,
+				E20000000000000000000001 /* OraculWidget */,
+			);
 		};
 /* End PBXProject section */
 
@@ -160,6 +266,14 @@
 				A1000000000000000000000D /* Assets.xcassets in Resources */,
 				A1000000000000000000000E /* Content in Resources */,
 				A1000000000000000000000F /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C20000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000000000000000000003 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -177,15 +291,40 @@
 				A10000000000000000000005 /* MainView.swift in Sources */,
 				A10000000000000000000006 /* ArchiveView.swift in Sources */,
 				A10000000000000000000007 /* SettingsView.swift in Sources */,
+				A10000000000000000000016 /* DailyReminderView.swift in Sources */,
 				A10000000000000000000008 /* ReceiptImageRenderer.swift in Sources */,
+				A10000000000000000000013 /* ReceiptSharePreview.swift in Sources */,
+				A10000000000000000000015 /* AnomalyCollectionView.swift in Sources */,
 				A10000000000000000000009 /* Models.swift in Sources */,
 				A1000000000000000000000A /* ContentLoader.swift in Sources */,
 				A1000000000000000000000B /* ReceiptGenerator.swift in Sources */,
 				A1000000000000000000000C /* ProfileRepository.swift in Sources */,
+				A10000000000000000000014 /* ReceiptSharing.swift in Sources */,
+				A10000000000000000000017 /* DailyFeatures.swift in Sources */,
+				A10000000000000000000018 /* WidgetSnapshot.swift in Sources */,
+				A1000000000000000000001A /* ReceiptLocale.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C20000000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000000000000000000001 /* OraculWidget.swift in Sources */,
+				A20000000000000000000002 /* WidgetSnapshot.swift in Sources */,
+				A20000000000000000000004 /* ReceiptLocale.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E20000000000000000000003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E20000000000000000000001 /* OraculWidget */;
+			targetProxy = E20000000000000000000002 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		B10000000000000000000012 /* InfoPlist.strings */ = {
@@ -196,6 +335,16 @@
 				B10000000000000000000011 /* uk */,
 			);
 			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		B20000000000000000000003 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B20000000000000000000004 /* en */,
+				B20000000000000000000005 /* ru */,
+				B20000000000000000000006 /* uk */,
+			);
+			name = Localizable.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
@@ -245,11 +394,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = OraculIOS/OraculIOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OraculIOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Fiscal Oracle";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -272,11 +423,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = OraculIOS/OraculIOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OraculIOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Fiscal Oracle";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -286,6 +439,54 @@
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fiscaloracle.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		F20000000000000000000021 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = OraculWidget/OraculWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OraculWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Fiscal Oracle";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fiscaloracle.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F20000000000000000000022 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = OraculWidget/OraculWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = OraculWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Fiscal Oracle";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks");
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fiscaloracle.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -311,6 +512,15 @@
 			buildConfigurations = (
 				F10000000000000000000021 /* Debug */,
 				F10000000000000000000022 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F20000000000000000000002 /* Build configuration list for PBXNativeTarget "OraculWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F20000000000000000000021 /* Debug */,
+				F20000000000000000000022 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
