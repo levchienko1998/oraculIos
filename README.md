@@ -68,7 +68,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
 
 ## Отличия и следующие шаги
 
-Совместный план для iOS и Android: [docs/ACTION_PLAN.md](docs/ACTION_PLAN.md).
+Совместный [план второго этапа для iOS и Android](docs/ROADMAP_V2.md): «Спроси кассу», подготовка к бета-тестированию и следующие функции. [Итоги первого этапа и проверки](docs/ACTION_PLAN.md).
 
 - iOS использует системные safe areas вместо Android-логики display cutout/waterfall inset.
 - Редкие чеки сохраняют отдельные цвета и штампы; дополнительные декоративные сетки Android Canvas можно детализировать после проверки дизайна на реальных iPhone.
