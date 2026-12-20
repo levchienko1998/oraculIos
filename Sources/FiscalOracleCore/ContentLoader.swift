@@ -52,7 +52,8 @@ public extension ReceiptContent {
             fateRefundPredictions: try decode([String].self, "rare_fate_refund_predictions"),
             futurePredictions: try decode([String].self, "rare_future_predictions"),
             serviceDocumentPredictions: try decode([String].self, "rare_service_document_predictions"),
-            classifiedPredictions: try decode([String].self, "rare_classified_predictions")
+            classifiedPredictions: try decode([String].self, "rare_classified_predictions"),
+            registerAnswers: (try? decode([RegisterAnswer].self, "ask_register")) ?? []
         )
     }
 }

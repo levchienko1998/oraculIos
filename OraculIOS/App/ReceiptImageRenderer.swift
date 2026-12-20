@@ -10,9 +10,13 @@ enum ReceiptImageRenderer {
         let bodyFont = UIFont.monospacedSystemFont(ofSize: 29, weight: .regular)
         let boldFont = UIFont.monospacedSystemFont(ofSize: 29, weight: .bold)
         let lineSpacing: CGFloat = 9
-        let forecastLabel = receipt.receiptLanguage.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:", ukrainian: "ПЕРЕДБАЧЕННЯ:")
+        let forecastLabel = receipt.predictionLabel + ":"
+        let imprint = receipt.storeImprint
+        let palette = ReceiptPalette(kind: receipt.kind, imprint: imprint)
+        let headerGap: CGFloat = imprint != nil && receipt.kind.isRare ? 92 : 0
 
         let measured = receipt.textLines.enumerated().map { index, line -> CGFloat in
+            if line == imprint?.stamp { return 112 }
             let font = index == 0 || line == forecastLabel || receipt.notices.contains(line) ? boldFont : bodyFont
             if line.isEmpty { return font.lineHeight }
             let rect = (line as NSString).boundingRect(
@@ -23,9 +27,12 @@ enum ReceiptImageRenderer {
             )
             return ceil(max(font.lineHeight, rect.height))
         }
-        let paperHeight = measured.reduce(0, +) + CGFloat(max(0, measured.count - 1)) * lineSpacing + 190
+        let paperHeight = measured.reduce(0, +) + CGFloat(max(0, measured.count - 1)) * lineSpacing + 190 + headerGap
         let canvasHeight = paperHeight + 140
-        let renderer = UIGraphicsImageRenderer(size: CGSize(width: canvasWidth, height: canvasHeight))
+        // A transferred paper may be much taller than one printed by this terminal.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = min(format.scale, 8192 / canvasHeight, sqrt(12_000_000 / (canvasWidth * canvasHeight)))
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: canvasWidth, height: canvasHeight), format: format)
 
         return renderer.image { context in
             let graphics = context.cgContext
@@ -36,18 +43,24 @@ enum ReceiptImageRenderer {
             let paperPath = jaggedPaperPath(in: paperRect)
             graphics.saveGState()
             graphics.setShadow(offset: CGSize(width: 0, height: 18), blur: 24, color: UIColor.black.withAlphaComponent(0.42).cgColor)
-            paperColor(for: receipt.kind).setFill()
+            UIColor(palette.paper).setFill()
             paperPath.fill()
             graphics.restoreGState()
 
-            var y = paperRect.minY + 78
+            var y = paperRect.minY + 78 + headerGap
             for (index, line) in receipt.textLines.enumerated() {
+                if let imprint, line == imprint.stamp {
+                    drawStoreSeal(imprint, center: CGPoint(x: paperRect.midX, y: y + measured[index] / 2),
+                                  size: 29, color: UIColor(palette.accent), context: graphics)
+                    y += measured[index] + lineSpacing
+                    continue
+                }
                 let important = line == forecastLabel || receipt.notices.contains(line)
                 let font = index == 0 || important ? boldFont : bodyFont
                 let paragraph = NSMutableParagraphStyle()
-                paragraph.alignment = index < 2 ? .center : .left
+                paragraph.alignment = index < 2 || line == imprint?.farewell ? .center : .left
                 paragraph.lineBreakMode = .byWordWrapping
-                let color = important ? accentColor(for: receipt.kind) : inkColor(for: receipt.kind)
+                let color = UIColor(important || (index == 0 && imprint != nil) ? palette.accent : palette.ink)
                 var attributes: [NSAttributedString.Key: Any] = [
                     .font: font,
                     .foregroundColor: color,
@@ -88,17 +101,23 @@ enum ReceiptImageRenderer {
         let story = size.height > size.width
         let paper = CGRect(origin: .zero, size: size).insetBy(dx: 64, dy: story ? 220 : 64)
         let column = paper.insetBy(dx: 60, dy: 0)
-        let ink = inkColor(for: kind)
+        let palette = ReceiptPalette(kind: kind, imprint: content.storeImprint)
+        let ink = UIColor(palette.ink)
         let red = UIColor(red: 197 / 255, green: 58 / 255, blue: 43 / 255, alpha: 1)
-        let accent = kind == .regular ? red : accentColor(for: kind)
+        let accent = kind == .regular && content.storeImprint == nil ? red : UIColor(palette.accent)
         func y(_ fraction: CGFloat) -> CGFloat { paper.minY + paper.height * fraction }
 
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let graphics = context.cgContext
             UIColor(red: 22 / 255, green: 22 / 255, blue: 21 / 255, alpha: 1).setFill()
             graphics.fill(CGRect(origin: .zero, size: size))
-            drawCardPaper(paper, color: paperColor(for: kind), context: graphics)
-            drawSpark(center: CGPoint(x: column.midX, y: y(0.085)), radius: story ? 50 : 36, color: accent)
+            drawCardPaper(paper, color: UIColor(palette.paper), context: graphics)
+            let mark = CGPoint(x: column.midX, y: y(0.085))
+            if let imprint = content.storeImprint {
+                drawStoreSeal(imprint, center: mark, size: story ? 36 : 30, color: accent, context: graphics)
+            } else {
+                drawSpark(center: mark, radius: story ? 50 : 36, color: accent)
+            }
 
             graphics.setStrokeColor(ink.withAlphaComponent(0.53).cgColor)
             graphics.setLineWidth(3)
@@ -126,11 +145,84 @@ enum ReceiptImageRenderer {
             }
             label(content.brand, at: y(0.16), size: story ? 40 : 36, color: ink)
             label(content.label, at: y(0.29), size: story ? 38 : 32, color: content.isCanceled ? red : accent)
-            let body = CGRect(x: column.minX, y: y(0.35), width: column.width, height: column.height * 0.32)
+            let bodyHeight = column.height * (content.disclaimer == nil ? 0.32 : 0.28)
+            let body = CGRect(x: column.minX, y: y(0.35), width: column.width, height: bodyHeight)
             drawBody(content, in: body, maxSize: story ? 86 : 72, ink: ink, strike: red, context: graphics)
+            if let disclaimer = content.disclaimer {
+                label(disclaimer, at: y(0.677), size: story ? 31 : 26, color: ink.withAlphaComponent(0.78))
+            }
             let footer = "\(content.receiptNumber) / \(content.typeLabel)"
             drawBarcode(footer, center: CGPoint(x: column.midX, y: y(0.81)), height: story ? 102 : 68, color: ink, context: graphics)
             label(footer, at: y(0.91), size: story ? 34 : 30, color: ink)
+        }
+    }
+
+    static func renderWeeklyReport(_ report: WeeklyReport, language: AppLanguage) -> UIImage {
+        let size = CGSize(width: 1080, height: 1350)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let paper = CGRect(origin: .zero, size: size).insetBy(dx: 64, dy: 55)
+        let column = paper.insetBy(dx: 60, dy: 0)
+        let ink = UIColor(OracleTheme.ink)
+        let teal = UIColor(red: 20 / 255, green: 99 / 255, blue: 83 / 255, alpha: 1)
+        let period = report.dateRange(language: language)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let graphics = context.cgContext
+            UIColor(OracleTheme.background).setFill()
+            graphics.fill(CGRect(origin: .zero, size: size))
+            drawCardPaper(paper, color: UIColor(OracleTheme.paper), context: graphics)
+
+            func label(_ text: String, y: CGFloat, size: CGFloat, weight: UIFont.Weight = .bold,
+                       color: UIColor = ink, x: CGFloat = column.minX, width: CGFloat = column.width,
+                       alignment: NSTextAlignment = .left) {
+                var font = UIFont.monospacedSystemFont(ofSize: size, weight: weight)
+                let measured = (text as NSString).size(withAttributes: [.font: font]).width
+                if measured > width {
+                    font = UIFont.monospacedSystemFont(ofSize: size * width / measured, weight: weight)
+                }
+                let style = NSMutableParagraphStyle()
+                style.alignment = alignment
+                (text as NSString).draw(in: CGRect(x: x, y: y - font.lineHeight / 2, width: width, height: font.lineHeight + 3),
+                                       withAttributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
+            }
+            func rows(_ values: [(label: String, value: Int)], y: CGFloat, step: CGFloat) {
+                for (i, row) in values.enumerated() {
+                    let middle = y + CGFloat(i) * step
+                    label(row.label, y: middle, size: 43, weight: .medium, width: column.width - 214)
+                    label(String(row.value), y: middle, size: 64, weight: .heavy, color: teal,
+                          x: column.maxX - 200, width: 200, alignment: .right)
+                }
+            }
+
+            let seal = CGRect(x: column.maxX - 132, y: 118, width: 132, height: 132)
+            graphics.setStrokeColor(teal.cgColor)
+            graphics.stroke(seal, width: 7)
+            graphics.stroke(seal.insetBy(dx: 10, dy: 10), width: 3)
+            label("Z", y: seal.midY, size: 92, weight: .black, color: teal, x: seal.minX, width: seal.width, alignment: .center)
+            label(language.shiftCloseTitle.uppercased(), y: 145, size: 34, color: teal, width: 670)
+            label(language.weeklyReportTitle, y: 214, size: 53, weight: .heavy, width: 670)
+            label(period, y: 301, size: 42, weight: .medium)
+
+            graphics.setLineDash(phase: 0, lengths: [16, 10])
+            graphics.setStrokeColor(ink.withAlphaComponent(0.52).cgColor)
+            for y: CGFloat in [360, 700, 1064] {
+                graphics.move(to: CGPoint(x: column.minX, y: y))
+                graphics.addLine(to: CGPoint(x: column.maxX, y: y))
+                graphics.setLineWidth(3)
+                graphics.strokePath()
+            }
+            rows(report.totals(language: language), y: 430, step: 100)
+            if let message = report.message(language: language) {
+                drawSpark(center: CGPoint(x: paper.midX, y: 824), radius: 50, color: teal)
+                label(message, y: 947, size: 43, alignment: .center)
+            } else {
+                label(language.outcomeQuestion.uppercased(), y: 753, size: 36, color: teal)
+                rows(report.marks(language: language), y: 832, step: 84)
+            }
+            drawBarcode(period, center: CGPoint(x: paper.midX, y: 1150), height: 78, color: ink, context: graphics)
+            label(language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"),
+                  y: 1235, size: 32, alignment: .center)
         }
     }
 
@@ -239,11 +331,31 @@ enum ReceiptImageRenderer {
         return path
     }
 
+    private static func drawStoreSeal(
+        _ imprint: FateStoreImprint, center: CGPoint, size: CGFloat, color: UIColor, context: CGContext
+    ) {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.monospacedSystemFont(ofSize: size, weight: .heavy), .foregroundColor: color
+        ]
+        let bounds = (imprint.stamp as NSString).size(withAttributes: attributes)
+        let rect = CGRect(x: center.x - bounds.width / 2, y: center.y - bounds.height / 2,
+                          width: bounds.width, height: bounds.height)
+        let seal = StoreSeal(store: imprint.store, unit: size / 11)
+        context.saveGState()
+        context.setStrokeColor(color.cgColor)
+        context.setLineWidth(seal.unit * 1.3)
+        context.setLineDash(phase: 0, lengths: seal.dash)
+        context.addPath(seal.path(in: rect.insetBy(dx: -13 * seal.unit, dy: -7 * seal.unit)).cgPath)
+        context.strokePath()
+        (imprint.stamp as NSString).draw(at: rect.origin, withAttributes: attributes)
+        context.restoreGState()
+    }
+
     private static func drawStamp(_ text: String, kind: ReceiptKind, in rect: CGRect, context: CGContext) {
         context.saveGState()
         context.translateBy(x: rect.maxX - 220, y: rect.minY + 88)
         context.rotate(by: -0.12)
-        let color = accentColor(for: kind)
+        let color = UIColor(OracleTheme.accentColor(for: kind))
         context.setStrokeColor(color.cgColor)
         context.setLineWidth(6)
         context.stroke(CGRect(x: -150, y: -30, width: 300, height: 62))
@@ -258,38 +370,5 @@ enum ReceiptImageRenderer {
             ]
         )
         context.restoreGState()
-    }
-
-    private static func paperColor(for kind: ReceiptKind) -> UIColor {
-        switch kind {
-        case .regular: UIColor(red: 1, green: 248 / 255, blue: 232 / 255, alpha: 1)
-        case .paymentDeclined: UIColor(red: 1, green: 241 / 255, blue: 236 / 255, alpha: 1)
-        case .fateRefund: UIColor(red: 239 / 255, green: 250 / 255, blue: 241 / 255, alpha: 1)
-        case .future: UIColor(red: 238 / 255, green: 247 / 255, blue: 252 / 255, alpha: 1)
-        case .serviceDocument: UIColor(red: 246 / 255, green: 245 / 255, blue: 240 / 255, alpha: 1)
-        case .classified: UIColor(red: 242 / 255, green: 239 / 255, blue: 230 / 255, alpha: 1)
-        }
-    }
-
-    private static func inkColor(for kind: ReceiptKind) -> UIColor {
-        switch kind {
-        case .regular: UIColor(red: 28 / 255, green: 26 / 255, blue: 22 / 255, alpha: 1)
-        case .paymentDeclined: UIColor(red: 48 / 255, green: 28 / 255, blue: 25 / 255, alpha: 1)
-        case .fateRefund: UIColor(red: 25 / 255, green: 52 / 255, blue: 42 / 255, alpha: 1)
-        case .future: UIColor(red: 23 / 255, green: 45 / 255, blue: 61 / 255, alpha: 1)
-        case .serviceDocument: UIColor(red: 37 / 255, green: 38 / 255, blue: 39 / 255, alpha: 1)
-        case .classified: UIColor(red: 20 / 255, green: 20 / 255, blue: 18 / 255, alpha: 1)
-        }
-    }
-
-    private static func accentColor(for kind: ReceiptKind) -> UIColor {
-        switch kind {
-        case .regular: UIColor(red: 233 / 255, green: 79 / 255, blue: 55 / 255, alpha: 1)
-        case .paymentDeclined: UIColor(red: 198 / 255, green: 44 / 255, blue: 44 / 255, alpha: 1)
-        case .fateRefund: UIColor(red: 30 / 255, green: 125 / 255, blue: 87 / 255, alpha: 1)
-        case .future: UIColor(red: 32 / 255, green: 111 / 255, blue: 157 / 255, alpha: 1)
-        case .serviceDocument: UIColor(red: 82 / 255, green: 84 / 255, blue: 86 / 255, alpha: 1)
-        case .classified: UIColor(red: 196 / 255, green: 48 / 255, blue: 41 / 255, alpha: 1)
-        }
     }
 }

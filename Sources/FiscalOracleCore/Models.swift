@@ -60,6 +60,7 @@ public struct ReceiptContent: Equatable {
     public var futurePredictions: [String]
     public var serviceDocumentPredictions: [String]
     public var classifiedPredictions: [String]
+    var registerAnswers: [RegisterAnswer] = []
 
     public static let fallback = ReceiptContent(
         shops: ["Киоск случайностей", "Касса жизненных мелочей"],
@@ -225,6 +226,18 @@ public struct ReceiptItem: Codable, Equatable, Identifiable {
     }
 }
 
+public enum ForecastOutcome: String, CaseIterable, Codable {
+    case hit, almost, miss
+
+    public func title(language: AppLanguage) -> String {
+        switch self {
+        case .hit: language.text(russian: "Сбылось", english: "Came true", ukrainian: "Збулося")
+        case .almost: language.text(russian: "Почти", english: "Almost", ukrainian: "Майже")
+        case .miss: language.text(russian: "Мимо кассы", english: "Way off", ukrainian: "Повз касу")
+        }
+    }
+}
+
 public struct ReceiptDocument: Codable, Equatable, Identifiable {
     public var id: UUID
     public var createdAt: Date
@@ -243,6 +256,28 @@ public struct ReceiptDocument: Codable, Equatable, Identifiable {
     public var language: AppLanguage?
     public var favorite: Bool?
     public var cancellationIDs: [UUID]?
+    // Absent on older receipts. The answer itself lives in prediction, never the question.
+    public internal(set) var registerAnswerID: String?
+    public internal(set) var storeImprint: FateStoreImprint?
+    // Optional archive metadata, never part of the printed lines. Keep unknown keys readable.
+    var forecastOutcomeKey: String?
+    // Only Android text receipts need a verbatim copy and a map back to printed item lines.
+    var androidOriginal: AndroidOriginal?
+    // Keep a source day that differs from the local day after a time-zone change.
+    var transferredDay: String?
+
+    public var isRegisterAnswer: Bool { registerAnswerID != nil || androidOriginal?.role == .answer }
+
+    public var forecastOutcome: ForecastOutcome? {
+        forecastOutcomeKey.flatMap(ForecastOutcome.init(rawValue:))
+    }
+
+    public func canMarkForecast(at now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        // A future checkout prints a fictional date; eligibility follows actual issuance.
+        guard isDaily, !isRegisterAnswer, !prediction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let issued = issueDate(in: calendar) else { return false }
+        return issued < calendar.startOfDay(for: now)
+    }
 
     public init(
         id: UUID = UUID(),
@@ -301,40 +336,60 @@ public struct ReceiptDocument: Codable, Equatable, Identifiable {
     }
 
     public func isCanceledLine(at index: Int) -> Bool {
-        let itemIndex = index - 6
+        let itemIndex: Int
+        if let androidOriginal {
+            guard let offset = androidOriginal.itemLines.firstIndex(of: index) else { return false }
+            itemIndex = offset
+        } else {
+            itemIndex = index - 6
+        }
         guard items.indices.contains(itemIndex) else { return false }
         return canceledItemIDs.contains(items[itemIndex].id)
     }
 
     public var typeLabel: String {
+        if isRegisterAnswer { return receiptLanguage.answerLabel }
         if kind.isRare { return kind.checkType(language: receiptLanguage) }
+        if androidOriginal?.role == .unknown { return "—" }
         return isDaily
             ? receiptLanguage.text(russian: "ДЕНЬ", english: "DAILY", ukrainian: "ДЕНЬ")
             : receiptLanguage.text(russian: "БОНУС", english: "BONUS", ukrainian: "БОНУС")
     }
 
+    public var predictionLabel: String {
+        isRegisterAnswer ? receiptLanguage.answerLabel :
+            receiptLanguage.text(russian: "ПРЕДСКАЗАНИЕ", english: "FORECAST", ukrainian: "ПЕРЕДБАЧЕННЯ")
+    }
+
     public var textLines: [String] {
+        if let androidOriginal { return androidOriginal.text.components(separatedBy: "\n") }
         let language = receiptLanguage
         var lines = [
-            language.text(russian: "ООО \"Случайность и Партнеры\"", english: "CHANCE & PARTNERS LLC", ukrainian: "ТОВ \"Випадковість і Партнери\""),
+            storeImprint?.title ?? language.text(russian: "ООО \"Случайность и Партнеры\"", english: "CHANCE & PARTNERS LLC", ukrainian: "ТОВ \"Випадковість і Партнери\""),
             shop,
             "\(language.text(russian: "Кассир", english: "Cashier", ukrainian: "Касир")): \(cashier)",
             "\(language.text(russian: "ЧЕК N", english: "RECEIPT No.", ukrainian: "ЧЕК №")) \(number) / \(typeLabel)",
             "\(language.text(russian: "Дата", english: "Date", ukrainian: "Дата")): \(dateText)",
             "------------------------------"
         ]
-        lines.append(contentsOf: items.map(\.receiptLine))
-        lines.append("------------------------------")
-        lines.append(contentsOf: notices)
-        lines.append("\(language.text(russian: "ИТОГО", english: "TOTAL", ukrainian: "РАЗОМ")): \(total)")
-        if let payment {
-            lines.append("\(language.text(russian: "ОПЛАТА", english: "PAYMENT", ukrainian: "ОПЛАТА")): \(payment)")
+        if !isRegisterAnswer {
+            lines.append(contentsOf: items.map(\.receiptLine))
+            lines.append("------------------------------")
+            lines.append(contentsOf: notices)
+            lines.append("\(language.text(russian: "ИТОГО", english: "TOTAL", ukrainian: "РАЗОМ")): \(total)")
+            if let payment {
+                lines.append("\(language.text(russian: "ОПЛАТА", english: "PAYMENT", ukrainian: "ОПЛАТА")): \(payment)")
+            }
+            lines.append("")
         }
-        lines.append("")
-        lines.append(language.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:", ukrainian: "ПЕРЕДБАЧЕННЯ:"))
+        lines.append(predictionLabel + ":")
         lines.append(prediction)
         lines.append("")
         lines.append(footer)
+        if let storeImprint {
+            lines.append(storeImprint.stamp)
+            lines.append(storeImprint.farewell)
+        }
         return lines
     }
 
@@ -403,6 +458,7 @@ public struct TerminalSettings: Codable, Equatable {
     public var language: AppLanguage?
     public var printerSound: Bool?
     private var receiptThemeKey: String?
+    private var fateStoreKey: String?
     private var supportMode: Bool?
     private var dailyReminderEnabled: Bool?
     private var dailyReminderMinutes: Int?
@@ -422,6 +478,11 @@ public struct TerminalSettings: Codable, Equatable {
     public var receiptTheme: ReceiptTheme {
         get { receiptThemeKey.flatMap(ReceiptTheme.init(rawValue:)) ?? .automatic }
         set { receiptThemeKey = newValue == .automatic ? nil : newValue.rawValue }
+    }
+
+    public var fateStore: FateStore {
+        get { fateStoreKey.flatMap(FateStore.init(rawValue:)) ?? .classic }
+        set { fateStoreKey = newValue == .classic ? nil : newValue.rawValue }
     }
 
     public var supportModeEnabled: Bool {
@@ -512,7 +573,21 @@ public struct OracleProfile: Codable, Equatable {
 
     public mutating func updateReceipt(_ receipt: ReceiptDocument) {
         guard let index = history.firstIndex(where: { $0.id == receipt.id }) else { return }
-        history[index] = receipt
+        // The terminal can still hold a copy from before the last archive edit.
+        var updated = receipt
+        updated.forecastOutcomeKey = history[index].forecastOutcomeKey
+        history[index] = updated
+    }
+
+    @discardableResult
+    public mutating func setForecastOutcome(
+        _ outcome: ForecastOutcome?, for receiptID: UUID, at now: Date = Date(), calendar: Calendar = .current
+    ) -> Bool {
+        guard let index = history.firstIndex(where: { $0.id == receiptID }),
+              history[index].canMarkForecast(at: now, calendar: calendar),
+              history[index].forecastOutcome != outcome else { return false }
+        history[index].forecastOutcomeKey = outcome?.rawValue
+        return true
     }
 
     public mutating func toggleFavorite(receiptID: UUID) {
@@ -536,13 +611,14 @@ public struct OracleProfile: Codable, Equatable {
                 receipt.cashier,
                 receipt.prediction,
                 receipt.dateText,
-                ReceiptDates.dayKey(receipt.createdAt),
+                receipt.issueDay ?? "",
                 receipt.kind.rawValue,
                 receipt.typeLabel,
                 receipt.plainText
             ] + receipt.items.flatMap { [$0.displayName, $0.canonicalName] }
                 + AppLanguage.allCases.flatMap {
-                    [receipt.kind.title(language: $0), receipt.kind.checkType(language: $0)]
+                    receipt.isRegisterAnswer ? [$0.answerLabel, $0.askRegisterTitle]
+                        : [receipt.kind.title(language: $0), receipt.kind.checkType(language: $0)]
                 }
             return fields.contains {
                 $0.range(of: trimmedQuery, options: [.caseInsensitive, .diacriticInsensitive]) != nil
@@ -598,7 +674,9 @@ public struct OracleProfile: Codable, Equatable {
             if counts[kind] == 1 && anomaly(for: kind).lastDate.isEmpty {
                 // History is newest first; the date printed by the future checkout is fictional.
                 anomalies[kind.rawValue, default: AnomalyProgress()].lastDate =
-                    ReceiptDates.receiptDate(receipt.createdAt, language: receipt.receiptLanguage)
+                    receipt.androidOriginal == nil
+                        ? ReceiptDates.receiptDate(receipt.createdAt, language: receipt.receiptLanguage)
+                        : receipt.issueDay ?? ""
             }
         }
         for (kind, count) in counts where count > anomaly(for: kind).count {

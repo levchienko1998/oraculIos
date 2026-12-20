@@ -59,6 +59,21 @@ struct BlankReceiptView: View {
     }
 }
 
+struct StoreStampView: View {
+    let imprint: FateStoreImprint
+
+    var body: some View {
+        let seal = StoreSeal(store: imprint.store)
+        Text(imprint.stamp)
+            .font(.system(size: 11, weight: .heavy, design: .monospaced))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 7)
+            .overlay(seal.stroke(style: StrokeStyle(lineWidth: 1.3, dash: seal.dash)))
+            .frame(maxWidth: .infinity)
+    }
+}
+
 struct ReceiptPaperView: View {
     let receipt: ReceiptDocument
     let visibleLineCount: Int
@@ -66,6 +81,10 @@ struct ReceiptPaperView: View {
     let acceptedOfferIDs: Set<UUID>
     let interfaceLanguage: AppLanguage
     let onAcceptOffer: (ReceiptOffer) -> Void
+
+    private var palette: ReceiptPalette {
+        ReceiptPalette(kind: receipt.kind, imprint: receipt.storeImprint)
+    }
 
     private var lines: [String] {
         Array(receipt.textLines.prefix(max(0, visibleLineCount)))
@@ -75,7 +94,13 @@ struct ReceiptPaperView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                    receiptLine(line, index: index)
+                    if let imprint = receipt.storeImprint, line == imprint.stamp {
+                        StoreStampView(imprint: imprint)
+                            .foregroundStyle(palette.accent)
+                            .padding(.vertical, 8)
+                    } else {
+                        receiptLine(line, index: index)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -86,10 +111,10 @@ struct ReceiptPaperView: View {
             }
         }
         .padding(.horizontal, 18)
-        .padding(.top, 24)
+        .padding(.top, receipt.kind.isRare && receipt.storeImprint != nil ? 46 : 24)
         .padding(.bottom, 28)
-        .foregroundStyle(OracleTheme.inkColor(for: receipt.kind))
-        .background(ReceiptPaperShape().fill(OracleTheme.paperColor(for: receipt.kind)))
+        .foregroundStyle(palette.ink)
+        .background(ReceiptPaperShape().fill(palette.paper))
         .overlay(alignment: .topTrailing) {
             if receipt.kind.isRare {
                 Text(receipt.kind.checkType(language: receipt.receiptLanguage))
@@ -111,18 +136,19 @@ struct ReceiptPaperView: View {
 
     @ViewBuilder
     private func receiptLine(_ line: String, index: Int) -> some View {
-        let isCentered = index < 2
-        let forecastLabel = receipt.receiptLanguage.text(russian: "ПРЕДСКАЗАНИЕ:", english: "FORECAST:", ukrainian: "ПЕРЕДБАЧЕННЯ:")
+        let isCentered = index < 2 || line == receipt.storeImprint?.farewell
+        let isStoreTitle = index == 0 && receipt.storeImprint != nil
+        let forecastLabel = receipt.predictionLabel + ":"
         let isImportant = line == forecastLabel || receipt.notices.contains(line)
         let isSeparator = line.hasPrefix("---")
 
         Text(line.isEmpty ? " " : line)
             .font(.system(
-                size: isImportant ? 12.5 : 11.5,
+                size: isStoreTitle ? 14 : isImportant ? 12.5 : 11.5,
                 weight: isImportant || index == 0 ? .bold : .regular,
                 design: .monospaced
             ))
-            .foregroundStyle(isImportant ? OracleTheme.accentColor(for: receipt.kind) : OracleTheme.inkColor(for: receipt.kind))
+            .foregroundStyle(isImportant || isStoreTitle ? palette.accent : palette.ink)
             .strikethrough(receipt.isCanceledLine(at: index), color: OracleTheme.red)
             .accessibilityLabel(receipt.isCanceledLine(at: index)
                 ? "\(receipt.receiptLanguage.text(russian: "Отменено", english: "Canceled", ukrainian: "Скасовано")): \(line)"
@@ -136,7 +162,7 @@ struct ReceiptPaperView: View {
     private var offersView: some View {
         VStack(alignment: .leading, spacing: 9) {
             Rectangle()
-                .fill(OracleTheme.inkColor(for: receipt.kind).opacity(0.4))
+                .fill(palette.ink.opacity(0.4))
                 .frame(height: 1)
             Text(interfaceLanguage.text(
                 russian: "С ЭТИМ ЧЕКОМ ТАКЖЕ БЕРУТ",
@@ -163,12 +189,12 @@ struct ReceiptPaperView: View {
                             .font(.system(size: 20, weight: .bold))
                             .foregroundStyle(acceptedOfferIDs.contains(offer.id) ? OracleTheme.green : OracleTheme.red)
                     }
-                    .foregroundStyle(OracleTheme.inkColor(for: receipt.kind))
+                    .foregroundStyle(palette.ink)
                     .padding(10)
-                    .background(OracleTheme.inkColor(for: receipt.kind).opacity(0.055))
+                    .background(palette.ink.opacity(0.055))
                     .overlay {
                         RoundedRectangle(cornerRadius: 3)
-                            .stroke(OracleTheme.inkColor(for: receipt.kind).opacity(0.18), lineWidth: 1)
+                            .stroke(palette.ink.opacity(0.18), lineWidth: 1)
                     }
                 }
                 .buttonStyle(.plain)

@@ -45,6 +45,54 @@ enum OracleTheme {
     }
 }
 
+struct ReceiptPalette {
+    let paper: Color
+    let ink: Color
+    let accent: Color
+
+    init(kind: ReceiptKind, imprint: FateStoreImprint?) {
+        switch imprint?.store ?? .classic {
+        case .classic:
+            paper = OracleTheme.paperColor(for: kind)
+            ink = OracleTheme.inkColor(for: kind)
+            accent = OracleTheme.accentColor(for: kind)
+        case .hope:
+            paper = Color(red: 236 / 255, green: 248 / 255, blue: 233 / 255)
+            ink = Color(red: 22 / 255, green: 56 / 255, blue: 39 / 255)
+            accent = Color(red: 33 / 255, green: 100 / 255, blue: 65 / 255)
+        case .bureau:
+            paper = Color(red: 1, green: 240 / 255, blue: 208 / 255)
+            ink = Color(red: 64 / 255, green: 43 / 255, blue: 20 / 255)
+            accent = Color(red: 147 / 255, green: 72 / 255, blue: 16 / 255)
+        case .night:
+            paper = Color(red: 238 / 255, green: 240 / 255, blue: 1)
+            ink = Color(red: 29 / 255, green: 36 / 255, blue: 69 / 255)
+            accent = Color(red: 65 / 255, green: 69 / 255, blue: 144 / 255)
+        }
+    }
+}
+
+/// Same silhouette on the roll, in the preview, and in exported images.
+struct StoreSeal: Shape {
+    let store: FateStore
+    var unit: CGFloat = 1
+
+    var dash: [CGFloat] { store == .night ? [4 * unit, 3 * unit] : [] }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        switch store {
+        case .classic: break
+        case .hope: path.addRoundedRect(in: rect, cornerSize: CGSize(width: rect.height / 2, height: rect.height / 2))
+        case .bureau:
+            path.addRect(rect)
+            path.addRect(rect.insetBy(dx: unit * 3, dy: unit * 3))
+        case .night: path.addRect(rect)
+        }
+        return path
+    }
+}
+
 private struct TerminalReduceMotionKey: EnvironmentKey {
     static let defaultValue = false
 }

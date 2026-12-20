@@ -114,6 +114,12 @@ final class OracleViewModel: ObservableObject {
         startPrinting(receipt)
     }
 
+    func printRegisterAnswer() {
+        guard !isBusy else { return }
+        reloadGeneratorIfNeeded()
+        startPrinting(generator.generateAnswer(profile: profile, random: &random))
+    }
+
     private func startPrinting(_ receipt: ReceiptDocument) {
         printingTask?.cancel()
         tearingTask?.cancel()
@@ -224,6 +230,22 @@ final class OracleViewModel: ObservableObject {
         haptic(.light)
     }
 
+    func mergeArchive(_ preview: ArchiveTransfer) throws {
+        let merged = try preview.merging(into: profile)
+        try repository.saveChecked(merged)
+        profile = merged
+        haptic(.light)
+    }
+
+    func setForecastOutcome(_ outcome: ForecastOutcome?, for receiptID: UUID) {
+        guard profile.setForecastOutcome(outcome, for: receiptID) else { return }
+        if currentReceipt?.id == receiptID {
+            currentReceipt = profile.history.first { $0.id == receiptID }
+        }
+        repository.save(profile)
+        haptic(.light)
+    }
+
     func toggleFavorite(_ receipt: ReceiptDocument) {
         guard var saved = profile.history.first(where: { $0.id == receipt.id }) else { return }
         saved.isFavorite.toggle()
@@ -259,10 +281,11 @@ final class OracleViewModel: ObservableObject {
         repository.save(profile)
         if !profile.settings.printerSoundEnabled { printerAudio.stop() }
         if isPrinting && !animatesPaper { settlePrinting() }
-        if let receipt = currentReceipt {
-            offers = profile.settings.showOffers
-                ? generator.makeOffers(for: receipt, profile: profile, random: &random)
-                : []
+        // Previewing or changing the store must leave the current roll and its offers intact.
+        if !profile.settings.showOffers || profile.settings.supportModeEnabled {
+            offers = []
+        } else if offers.isEmpty, !isPrinting, let receipt = currentReceipt {
+            offers = generator.makeOffers(for: receipt, profile: profile, random: &random)
         }
     }
 

@@ -394,7 +394,7 @@ public struct ReceiptGenerator {
             recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
         }
 
-        return document
+        return profile.settings.fateStore.issue(document)
     }
 
     public func makeOffers<R: OracleRandomSource>(
@@ -402,7 +402,7 @@ public struct ReceiptGenerator {
         profile: OracleProfile,
         random: inout R
     ) -> [ReceiptOffer] {
-        guard !profile.settings.supportModeEnabled, !content.themes.isEmpty else { return [] }
+        guard !receipt.isRegisterAnswer, !profile.settings.supportModeEnabled, !content.themes.isEmpty else { return [] }
         let existing = Set(receipt.items.map(\.canonicalName))
         var availableThemes = content.themes
         var offers: [ReceiptOffer] = []
@@ -447,6 +447,7 @@ public struct ReceiptGenerator {
 
     public func recordShare(of receipt: ReceiptDocument, profile: inout OracleProfile) {
         profile.shareCount += 1
+        guard !receipt.isRegisterAnswer else { return }
         if receipt.kind.isRare { profile.rareShareCount += 1 }
         if let tone = content.tone(ofPrediction: receipt.prediction) {
             profile.sharedToneCounts[tone.rawValue, default: 0] += 1

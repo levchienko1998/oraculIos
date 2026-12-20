@@ -1,6 +1,6 @@
 import SwiftUI
 
-private struct SharePayload: Identifiable {
+struct SharePayload: Identifiable {
     let id = UUID()
     let image: UIImage
     let text: String
@@ -21,7 +21,7 @@ struct ReceiptSharePreview: View {
         NavigationStack {
             VStack(spacing: 14) {
                 formatButtons
-                if format != .receipt {
+                if format != .receipt && !receipt.items.isEmpty {
                     lineMenu
                 }
                 if let preview {
@@ -67,7 +67,7 @@ struct ReceiptSharePreview: View {
         }
         .onAppear { if preview == nil { renderPreview() } }
         .sheet(item: $outgoing) { payload in
-            ShareSheet(payload: payload)
+            ShareSheet(items: [payload.image, payload.text])
         }
     }
 
@@ -164,11 +164,11 @@ private extension ReceiptShareFormat {
     }
 }
 
-private struct ShareSheet: UIViewControllerRepresentable {
-    let payload: SharePayload
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [payload.image, payload.text], applicationActivities: nil)
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

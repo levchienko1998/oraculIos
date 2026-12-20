@@ -23,7 +23,9 @@ struct ArchiveView: View {
                 ScrollView {
                     LazyVStack(spacing: 12) {
                         archiveFilters
+                        WeeklyReportLink(viewModel: viewModel, language: language)
                         AnomalyCollectionLink(viewModel: viewModel, language: language, onOpen: onOpen)
+                        ArchiveTransferLink(viewModel: viewModel, language: language)
                         if profile.history.isEmpty {
                             emptyArchive
                         } else if receipts.isEmpty {
@@ -137,10 +139,14 @@ struct ArchiveView: View {
     }
 
     private func archiveCard(_ receipt: ReceiptDocument) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+        let palette = ReceiptPalette(kind: receipt.kind, imprint: receipt.storeImprint)
+        let badge = receipt.kind.isRare ? OracleTheme.accentColor(for: receipt.kind) : palette.accent
+        return VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("\(language.text(russian: "ЧЕК N", english: "RECEIPT No.", ukrainian: "ЧЕК №")) \(receipt.number)")
+                    Text(receipt.number.isEmpty
+                         ? language.text(russian: "ЧЕК", english: "RECEIPT", ukrainian: "ЧЕК")
+                         : "\(language.text(russian: "ЧЕК N", english: "RECEIPT No.", ukrainian: "ЧЕК №")) \(receipt.number)")
                         .font(.system(size: 12, weight: .black, design: .monospaced))
                     Text(receipt.dateText)
                         .font(.system(size: 9, design: .monospaced))
@@ -149,20 +155,33 @@ struct ArchiveView: View {
                 Spacer()
                 Text(receipt.typeLabel)
                     .font(.system(size: 9, weight: .black, design: .monospaced))
-                    .foregroundStyle(OracleTheme.accentColor(for: receipt.kind))
+                    .foregroundStyle(badge)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 4)
                     .overlay {
                         RoundedRectangle(cornerRadius: 3)
-                            .stroke(OracleTheme.accentColor(for: receipt.kind), lineWidth: 1)
+                            .stroke(badge, lineWidth: 1)
                     }
             }
 
+            if let imprint = receipt.storeImprint {
+                Text(imprint.title)
+                    .font(.system(size: 12, weight: .black, design: .monospaced))
+                    .foregroundStyle(palette.accent)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                StoreStampView(imprint: imprint)
+                    .foregroundStyle(palette.accent)
+            }
             Text(receipt.shop)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-            Text(receipt.prediction)
+            Text(receipt.prediction.isEmpty ? receipt.plainText : receipt.prediction)
                 .font(.system(size: 11, design: .monospaced))
                 .lineLimit(3)
+
+            if receipt.canMarkForecast() {
+                forecastMenu(for: receipt, ink: palette.ink)
+            }
 
             HStack(spacing: 8) {
                 Button {
@@ -201,9 +220,52 @@ struct ArchiveView: View {
                 .accessibilityLabel(language.text(russian: "Поделиться чеком", english: "Share receipt", ukrainian: "Поділитися чеком"))
             }
         }
-        .foregroundStyle(OracleTheme.inkColor(for: receipt.kind))
+        .foregroundStyle(palette.ink)
         .padding(14)
-        .background(ReceiptPaperShape().fill(OracleTheme.paperColor(for: receipt.kind)))
+        .background(ReceiptPaperShape().fill(palette.paper))
         .shadow(color: .black.opacity(0.22), radius: 7, y: 4)
+    }
+
+    private func forecastMenu(for receipt: ReceiptDocument, ink: Color) -> some View {
+        let question = language.outcomeQuestion
+        let mark = receipt.forecastOutcome
+        return Menu {
+            ForEach(ForecastOutcome.allCases, id: \.self) { option in
+                Button {
+                    viewModel.setForecastOutcome(option, for: receipt.id)
+                } label: {
+                    if option == mark {
+                        Label(option.title(language: language), systemImage: "checkmark")
+                    } else {
+                        Text(option.title(language: language))
+                    }
+                }
+            }
+            if mark != nil {
+                Divider()
+                Button {
+                    viewModel.setForecastOutcome(nil, for: receipt.id)
+                } label: {
+                    Label(language.text(russian: "Убрать отметку", english: "Remove mark", ukrainian: "Прибрати відмітку"),
+                          systemImage: "minus.circle")
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: mark == nil ? "questionmark.circle" : "checkmark.circle.fill")
+                Text(mark?.title(language: language) ?? question)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.caption)
+            }
+            .font(.system(.subheadline, design: .monospaced, weight: .semibold))
+            .foregroundStyle(ink)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(ink.opacity(0.065), in: RoundedRectangle(cornerRadius: 8))
+        }
+        .accessibilityLabel(question)
+        .accessibilityValue(mark?.title(language: language) ?? "")
+        .accessibilityIdentifier("forecast-outcome-" + receipt.id.uuidString)
     }
 }

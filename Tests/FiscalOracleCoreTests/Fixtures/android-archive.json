@@ -1,0 +1,46 @@
+{
+  "format": "fiscal-oracle-archive",
+  "version": 1,
+  "receipts": [
+    {
+      "id": "fbd7aa03654ac91969b96b720848c095865fc01cdbc47702a682e75086b3bef5",
+      "language": "uk",
+      "role": "daily",
+      "kind": "regular",
+      "day": "2000-02-29",
+      "text": "Кіоск надії\nТема: Офіс\nКасир: Промінь\nЧЕК № 1002 / ДЕНЬ\nДата: 29.02.2000 21:19\n------------------------------\n1 x Кава 0.00\n1 x Кава 0.00\n------------------------------\nРАЗОМ: чудово\n\nПЕРЕДБАЧЕННЯ:\nСьогодні буде затишно.\n\n+ H-01 · ВІРЮ В ТЕБЕ +\nРешту надії залиш собі.",
+      "favorite": true,
+      "canceledLines": [
+        7
+      ],
+      "outcome": "almost"
+    },
+    {
+      "id": "445d0cd99b87ef2db5c8a6a427f11532891b8cc749577daa78725fa8ae40d347",
+      "language": "en",
+      "role": "bonus",
+      "kind": "future",
+      "day": "2000-03-01",
+      "text": "CHANCE & PARTNERS LLC\nFuture checkout\nCashier: Ray\nRECEIPT No. 2211 / FUTURE\nDate: 01/02/2199 1:54 PM\n------------------------------\n1 x Coffee 0.00\nRECEIPT FROM THE FUTURE\nFORECAST:\nCoffee awaits.\n\nThank you.",
+      "favorite": false,
+      "canceledLines": []
+    },
+    {
+      "id": "96c199b1bee2ae4eda03ad28eabe6438e3b39bb5486c2dd030aecc22b2b9b038",
+      "language": "ru",
+      "role": "answer",
+      "kind": "regular",
+      "day": "2000-03-02",
+      "text": "ООО \"Случайность и Партнеры\"\nСпроси кассу\nКассир: Случай\nЧЕК N 9876 / ОТВЕТ\nДата: 02.03.2000 14:19\n------------------------------\nОТВЕТ:\nДА. Диван подал апелляцию.\n\nЭто шутка, а не совет.",
+      "favorite": false,
+      "canceledLines": []
+    }
+  ],
+  "anomalies": {
+    "future": {
+      "count": 3,
+      "lastDate": "03/01/2000 2:10 PM"
+    }
+  },
+  "badge": "future"
+}

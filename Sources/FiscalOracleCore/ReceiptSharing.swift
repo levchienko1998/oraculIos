@@ -31,12 +31,14 @@ public enum ReceiptCardSelection: Hashable {
 }
 
 public struct ReceiptCardContent: Equatable {
+    public let storeImprint: FateStoreImprint?
     public let brand: String
     public let label: String
     public let text: String
     public let receiptNumber: String
     public let typeLabel: String
     public let shareText: String
+    public let disclaimer: String?
     public let isCanceled: Bool
 }
 
@@ -48,7 +50,7 @@ public extension ReceiptDocument {
         let isCanceled: Bool
         switch selection {
         case .forecast:
-            label = language.text(russian: "ПРЕДСКАЗАНИЕ", english: "FORECAST", ukrainian: "ПЕРЕДБАЧЕННЯ")
+            label = predictionLabel
             text = prediction
             isCanceled = false
         case .item(let id):
@@ -62,13 +64,17 @@ public extension ReceiptDocument {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
 
         let numberLabel = language.text(russian: "ЧЕК N", english: "RECEIPT No.", ukrainian: "ЧЕК №")
+        let disclaimer = isRegisterAnswer ? footer : nil
+        let quote = isCanceled ? "[\(label)] \(text)" : text
         return ReceiptCardContent(
-            brand: language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"),
+            storeImprint: storeImprint,
+            brand: storeImprint?.title ?? language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"),
             label: label,
             text: text,
             receiptNumber: "\(numberLabel) \(number)",
             typeLabel: typeLabel,
-            shareText: isCanceled ? "[\(label)] \(text)" : text,
+            shareText: [quote, disclaimer].compactMap { $0 }.joined(separator: "\n"),
+            disclaimer: disclaimer,
             isCanceled: isCanceled
         )
     }

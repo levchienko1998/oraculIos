@@ -67,9 +67,9 @@ struct SettingsView: View {
                 Alert(
                     title: Text(language.text(russian: "ОЧИСТКА КАССЫ", english: "CLEAR REGISTER", ukrainian: "ОЧИЩЕННЯ КАСИ")),
                     message: Text(language.text(
-                        russian: "Удалить все сохранённые чеки, включая избранное, а также коллекцию аномалий и открытые значки? Отменить это нельзя.",
-                        english: "Delete all receipts, including favorites, along with the anomaly collection and unlocked badges? This cannot be undone.",
-                        ukrainian: "Видалити всі збережені чеки, включно з обраними, а також колекцію аномалій і відкриті значки? Цю дію неможливо скасувати."
+                        russian: "Удалить все чеки, избранное, отметки о предсказаниях, коллекцию аномалий и значки? Это действие нельзя отменить.",
+                        english: "Delete all receipts, favorites, forecast marks, the anomaly collection and badges? This cannot be undone.",
+                        ukrainian: "Видалити всі чеки, обране, відмітки про передбачення, колекцію аномалій і значки? Цю дію неможливо скасувати."
                     )),
                     primaryButton: .destructive(Text(language.text(russian: "ОЧИСТИТЬ", english: "CLEAR", ukrainian: "ОЧИСТИТИ"))) {
                         viewModel.clearArchive()
@@ -126,6 +126,35 @@ struct SettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             .padding(13)
+            divider
+            NavigationLink {
+                FateStorePicker(language: language, selection: $viewModel.profile.settings.fateStore)
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(language.storesTitle.uppercased())
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    HStack {
+                        Text(viewModel.profile.settings.fateStore.title(language: language))
+                            .font(.system(.body, design: .monospaced))
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.right")
+                    }
+                    .foregroundStyle(OracleTheme.yellow)
+                    Text(language.text(
+                        russian: "Посмотрите образцы и выберите оформление для новых чеков.",
+                        english: "Preview and choose a look for new receipts.",
+                        ukrainian: "Переглянь зразки й обери вигляд нових чеків."
+                    ))
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(OracleTheme.muted)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(13)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("fate-stores")
             divider
             terminalToggle(
                 language.text(russian: "РЕЖИМ ПОДДЕРЖКИ", english: "SUPPORT MODE", ukrainian: "РЕЖИМ ПІДТРИМКИ"),
@@ -282,6 +311,91 @@ struct SettingsView: View {
             .fill(Color.white.opacity(0.08))
             .frame(height: 1)
             .padding(.horizontal, 13)
+    }
+}
+
+private extension AppLanguage {
+    var storesTitle: String {
+        text(russian: "Магазины судьбы", english: "Shops of Fate", ukrainian: "Магазини долі")
+    }
+}
+
+private struct FateStorePicker: View {
+    let language: AppLanguage
+    @Binding var selection: FateStore
+    @State private var preview: FateStore
+    @Environment(\.dismiss) private var dismiss
+
+    init(language: AppLanguage, selection: Binding<FateStore>) {
+        self.language = language
+        _selection = selection
+        _preview = State(initialValue: selection.wrappedValue)
+    }
+
+    var body: some View {
+        let sample = preview.preview(language: language)
+        ScrollView {
+            VStack(spacing: 12) {
+                VStack(spacing: 0) {
+                    ForEach(FateStore.allCases) { store in
+                        Button {
+                            preview = store
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: preview == store ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(preview == store ? OracleTheme.yellow : OracleTheme.muted)
+                                Text(store.title(language: language))
+                                    .font(.system(.subheadline, design: .monospaced, weight: .semibold))
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .frame(minHeight: 46)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(preview == store ? .isSelected : [])
+                        .accessibilityIdentifier("store-" + store.rawValue)
+                        if store != .night { Divider().overlay(OracleTheme.muted.opacity(0.22)) }
+                    }
+                }
+                .foregroundStyle(.white)
+                .background(OracleTheme.panel, in: RoundedRectangle(cornerRadius: 10))
+
+                Text(language.text(
+                    russian: "Образец не печатается и не попадает в архив.",
+                    english: "This sample won’t be printed or saved.",
+                    ukrainian: "Зразок не друкується й не потрапляє в архів."
+                ))
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(OracleTheme.muted)
+                .multilineTextAlignment(.center)
+
+                ReceiptPaperView(receipt: sample, visibleLineCount: sample.textLines.count,
+                                 offers: [], acceptedOfferIDs: [], interfaceLanguage: language) { _ in }
+            }
+            .padding(14)
+        }
+        .background(OracleTheme.background.ignoresSafeArea())
+        .navigationTitle(language.storesTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                selection = preview
+                dismiss()
+            } label: {
+                Text(language.text(russian: "ВЫБРАТЬ МАГАЗИН", english: "SELECT SHOP", ukrainian: "ОБРАТИ МАГАЗИН"))
+                    .font(.system(.subheadline, design: .monospaced, weight: .bold))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(TerminalKeyStyle(color: OracleTheme.yellow, foreground: OracleTheme.ink))
+            .accessibilityIdentifier("apply-store")
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(OracleTheme.background)
+        }
     }
 }
 

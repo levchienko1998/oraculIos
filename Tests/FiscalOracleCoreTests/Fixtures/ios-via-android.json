@@ -1,0 +1,165 @@
+{
+  "format": "fiscal-oracle-archive",
+  "version": 1,
+  "receipts": [
+    {
+      "id": "94864A7D-1CE6-4AE2-A465-D050C4CB9AC2",
+      "language": "uk",
+      "role": "daily",
+      "kind": "regular",
+      "day": "2026-09-01",
+      "ios": {
+        "cashier": "Промінь",
+        "createdAt": 809947800,
+        "dateText": "01.09.2026 12:30",
+        "footer": "Дякуємо, що обрали випадковість.",
+        "id": "94864A7D-1CE6-4AE2-A465-D050C4CB9AC2",
+        "isDaily": true,
+        "items": [
+          {
+            "canonicalName": "Внутрішній дедлайн",
+            "displayName": "Внутрішній дедлайн",
+            "id": "A6E97F42-AF53-40F9-97A1-D715A984FC47",
+            "price": "0.00"
+          },
+          {
+            "canonicalName": "Майже план",
+            "displayName": "Майже план",
+            "id": "66F573FC-B18B-4F30-9E33-5670A394F4EB",
+            "price": "0.00"
+          },
+          {
+            "canonicalName": "Незручна розмова",
+            "displayName": "Незручна розмова",
+            "id": "4834A928-F692-412D-8E61-41750DE47B60",
+            "price": "0.00"
+          },
+          {
+            "canonicalName": "Контрольний вдих",
+            "displayName": "Контрольний вдих",
+            "id": "C28C6936-1D2B-4F20-B2F8-8A0820D66D0B",
+            "price": "0.00"
+          },
+          {
+            "canonicalName": "Кава як життєва опора",
+            "displayName": "Кава як життєва опора",
+            "id": "F66F0FAD-A1E4-4684-841E-DB6DBB5C20FD",
+            "price": "0.00"
+          }
+        ],
+        "kind": "regular",
+        "language": "ukrainian",
+        "notices": [],
+        "number": "4053",
+        "payment": "прийнято без розуміння",
+        "prediction": "Не шукай знак. Ти вже тримаєш чек.",
+        "shop": "Каса життєвих дрібниць",
+        "storeImprint": {
+          "farewell": "Решту надії залиш собі.",
+          "stamp": "+ H-01 · ВІРЮ В ТЕБЕ +",
+          "storeKey": "hope",
+          "title": "Кіоск надії"
+        },
+        "total": "майже нормально"
+      },
+      "text": "Кіоск надії\nКаса життєвих дрібниць\nКасир: Промінь\nЧЕК № 4053 / ДЕНЬ\nДата: 01.09.2026 12:30\n------------------------------\n1 x Внутрішній дедлайн        0.00\n1 x Майже план                0.00\n1 x Незручна розмова          0.00\n1 x Контрольний вдих          0.00\n1 x Кава як життєва опора     0.00\n------------------------------\nРАЗОМ: майже нормально\nОПЛАТА: прийнято без розуміння\n\nПЕРЕДБАЧЕННЯ:\nНе шукай знак. Ти вже тримаєш чек.\n\nДякуємо, що обрали випадковість.\n+ H-01 · ВІРЮ В ТЕБЕ +\nРешту надії залиш собі.",
+      "favorite": true,
+      "canceledLines": [
+        6
+      ],
+      "outcome": "hit"
+    },
+    {
+      "id": "226591B2-7AB1-42F6-B97A-45542767837A",
+      "language": "en",
+      "role": "bonus",
+      "kind": "future",
+      "day": "2026-09-02",
+      "ios": {
+        "cashier": "Midnight",
+        "createdAt": 810034200,
+        "dateText": "09/02/2126 12:30 PM",
+        "footer": "Thank you for choosing chance.",
+        "id": "226591B2-7AB1-42F6-B97A-45542767837A",
+        "isDaily": false,
+        "items": [
+          {
+            "canonicalName": "Almost a plan",
+            "displayName": "Almost a plan",
+            "id": "26FA1D36-69AF-40A0-9518-929EA8294F2D",
+            "price": "0.00"
+          },
+          {
+            "canonicalName": "Steady breath",
+            "displayName": "Steady breath",
+            "id": "6D4419AD-E1FF-4A5E-A70B-5C6549AA8491",
+            "price": "0.00"
+          },
+          {
+            "canonicalName": "Awkward conversation",
+            "displayName": "Awkward conversation",
+            "id": "97F16346-1A38-4EFF-AFED-BC1CE3639502",
+            "price": "0.00"
+          },
+          {
+            "canonicalName": "Reserve of kindness",
+            "displayName": "Reserve of kindness",
+            "id": "67143C75-A0DF-4959-AA99-CB5D1F203809",
+            "price": "0.00"
+          }
+        ],
+        "kind": "future",
+        "language": "english",
+        "notices": [],
+        "number": "5688",
+        "payment": "accepted without understanding",
+        "prediction": "Do not look for a sign. You are already holding the receipt.",
+        "shop": "Kiosk of Coincidences",
+        "storeImprint": {
+          "farewell": "Come by anytime. We never sleep.",
+          "stamp": "* N-03 · 24/7 *",
+          "storeKey": "night",
+          "title": "24/7 Department of Chance"
+        },
+        "total": "almost normal"
+      },
+      "text": "24/7 Department of Chance\nKiosk of Coincidences\nCashier: Midnight\nRECEIPT No. 5688 / FUTURE\nDate: 09/02/2126 12:30 PM\n------------------------------\n1 x Almost a plan             0.00\n1 x Steady breath             0.00\n1 x Awkward conversation      0.00\n1 x Reserve of kindness       0.00\n------------------------------\nTOTAL: almost normal\nPAYMENT: accepted without understanding\n\nFORECAST:\nDo not look for a sign. You are already holding the receipt.\n\nThank you for choosing chance.\n* N-03 · 24/7 *\nCome by anytime. We never sleep.",
+      "favorite": false,
+      "canceledLines": []
+    },
+    {
+      "id": "BF04743E-5512-490C-B67C-8B98DB840005",
+      "language": "ru",
+      "role": "answer",
+      "kind": "regular",
+      "day": "2026-09-03",
+      "ios": {
+        "cashier": "Случай",
+        "createdAt": 810120600,
+        "dateText": "03.09.2026 12:30",
+        "footer": "Это шутка, а не совет.",
+        "id": "BF04743E-5512-490C-B67C-8B98DB840005",
+        "isDaily": false,
+        "items": [],
+        "kind": "regular",
+        "language": "russian",
+        "notices": [],
+        "number": "3225",
+        "prediction": "НЕТ. Касса сняла с тебя одну лишнюю заботу.",
+        "registerAnswerID": "backup-no",
+        "shop": "Спроси кассу",
+        "total": ""
+      },
+      "text": "ООО \"Случайность и Партнеры\"\nСпроси кассу\nКассир: Случай\nЧЕК N 3225 / ОТВЕТ\nДата: 03.09.2026 12:30\n------------------------------\nОТВЕТ:\nНЕТ. Касса сняла с тебя одну лишнюю заботу.\n\nЭто шутка, а не совет.",
+      "favorite": false,
+      "canceledLines": []
+    }
+  ],
+  "anomalies": {
+    "future": {
+      "count": 2,
+      "lastDate": "09/02/2026 12:30 PM"
+    }
+  },
+  "badge": "future"
+}

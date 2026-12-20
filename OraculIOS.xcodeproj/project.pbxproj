@@ -15,9 +15,15 @@
 		A10000000000000000000007 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* SettingsView.swift */; };
 		A10000000000000000000008 /* ReceiptImageRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* ReceiptImageRenderer.swift */; };
 		A10000000000000000000013 /* ReceiptSharePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* ReceiptSharePreview.swift */; };
+		A1000000000000000000001F /* WeeklyReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001F /* WeeklyReportView.swift */; };
+		A10000000000000000000021 /* ArchiveTransferView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000021 /* ArchiveTransferView.swift */; };
 		A10000000000000000000015 /* AnomalyCollectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* AnomalyCollectionView.swift */; };
 		A10000000000000000000016 /* DailyReminderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* DailyReminderView.swift */; };
 		A10000000000000000000017 /* DailyFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* DailyFeatures.swift */; };
+		A1000000000000000000001C /* RegisterAnswer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001C /* RegisterAnswer.swift */; };
+		A1000000000000000000001D /* FateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001D /* FateStore.swift */; };
+		A1000000000000000000001E /* WeeklyReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001E /* WeeklyReport.swift */; };
+		A10000000000000000000020 /* ArchiveTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* ArchiveTransfer.swift */; };
 		A10000000000000000000018 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* WidgetSnapshot.swift */; };
 		A1000000000000000000001A /* ReceiptLocale.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* ReceiptLocale.swift */; };
 		A20000000000000000000000 /* OraculWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* OraculWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -70,9 +76,15 @@
 		B10000000000000000000007 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B10000000000000000000008 /* ReceiptImageRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptImageRenderer.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* ReceiptSharePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptSharePreview.swift; sourceTree = "<group>"; };
+		B1000000000000000000001F /* WeeklyReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReportView.swift; sourceTree = "<group>"; };
+		B10000000000000000000021 /* ArchiveTransferView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveTransferView.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* AnomalyCollectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnomalyCollectionView.swift; sourceTree = "<group>"; };
 		B10000000000000000000016 /* DailyReminderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyReminderView.swift; sourceTree = "<group>"; };
 		B10000000000000000000017 /* DailyFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyFeatures.swift; sourceTree = "<group>"; };
+		B1000000000000000000001C /* RegisterAnswer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisterAnswer.swift; sourceTree = "<group>"; };
+		B1000000000000000000001D /* FateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FateStore.swift; sourceTree = "<group>"; };
+		B1000000000000000000001E /* WeeklyReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReport.swift; sourceTree = "<group>"; };
+		B10000000000000000000020 /* ArchiveTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveTransfer.swift; sourceTree = "<group>"; };
 		B10000000000000000000018 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
 		B1000000000000000000001A /* ReceiptLocale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptLocale.swift; sourceTree = "<group>"; };
 		B1000000000000000000001B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = OraculIOS/Info.plist; sourceTree = SOURCE_ROOT; };
@@ -136,6 +148,8 @@
 				B10000000000000000000016 /* DailyReminderView.swift */,
 				B10000000000000000000008 /* ReceiptImageRenderer.swift */,
 				B10000000000000000000013 /* ReceiptSharePreview.swift */,
+				B1000000000000000000001F /* WeeklyReportView.swift */,
+				B10000000000000000000021 /* ArchiveTransferView.swift */,
 				B10000000000000000000015 /* AnomalyCollectionView.swift */,
 			);
 			path = OraculIOS/App;
@@ -150,6 +164,10 @@
 				B1000000000000000000000C /* ProfileRepository.swift */,
 				B10000000000000000000014 /* ReceiptSharing.swift */,
 				B10000000000000000000017 /* DailyFeatures.swift */,
+				B1000000000000000000001C /* RegisterAnswer.swift */,
+				B1000000000000000000001D /* FateStore.swift */,
+				B1000000000000000000001E /* WeeklyReport.swift */,
+				B10000000000000000000020 /* ArchiveTransfer.swift */,
 				B10000000000000000000018 /* WidgetSnapshot.swift */,
 				B1000000000000000000001A /* ReceiptLocale.swift */,
 			);
@@ -294,6 +312,8 @@
 				A10000000000000000000016 /* DailyReminderView.swift in Sources */,
 				A10000000000000000000008 /* ReceiptImageRenderer.swift in Sources */,
 				A10000000000000000000013 /* ReceiptSharePreview.swift in Sources */,
+				A1000000000000000000001F /* WeeklyReportView.swift in Sources */,
+				A10000000000000000000021 /* ArchiveTransferView.swift in Sources */,
 				A10000000000000000000015 /* AnomalyCollectionView.swift in Sources */,
 				A10000000000000000000009 /* Models.swift in Sources */,
 				A1000000000000000000000A /* ContentLoader.swift in Sources */,
@@ -301,6 +321,10 @@
 				A1000000000000000000000C /* ProfileRepository.swift in Sources */,
 				A10000000000000000000014 /* ReceiptSharing.swift in Sources */,
 				A10000000000000000000017 /* DailyFeatures.swift in Sources */,
+				A1000000000000000000001C /* RegisterAnswer.swift in Sources */,
+				A1000000000000000000001D /* FateStore.swift in Sources */,
+				A1000000000000000000001E /* WeeklyReport.swift in Sources */,
+				A10000000000000000000020 /* ArchiveTransfer.swift in Sources */,
 				A10000000000000000000018 /* WidgetSnapshot.swift in Sources */,
 				A1000000000000000000001A /* ReceiptLocale.swift in Sources */,
 			);

@@ -19,7 +19,8 @@ let package = Package(
         ),
         .testTarget(
             name: "FiscalOracleCoreTests",
-            dependencies: ["FiscalOracleCore"]
+            dependencies: ["FiscalOracleCore"],
+            resources: [.copy("Fixtures")]
         )
     ],
     swiftLanguageModes: [.v5]

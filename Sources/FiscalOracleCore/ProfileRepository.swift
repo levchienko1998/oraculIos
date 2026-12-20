@@ -18,8 +18,11 @@ public struct ProfileRepository {
     }
 
     public func save(_ profile: OracleProfile) {
-        guard let data = try? JSONEncoder().encode(profile) else { return }
-        defaults.set(data, forKey: key)
+        try? saveChecked(profile)
+    }
+
+    public func saveChecked(_ profile: OracleProfile) throws {
+        defaults.set(try JSONEncoder().encode(profile), forKey: key)
     }
 
     public func remove() {

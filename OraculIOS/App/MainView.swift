@@ -15,6 +15,7 @@ struct MainView: View {
     @StateObject private var viewModel = OracleViewModel()
     @State private var presentedSheet: PresentedSheet?
     @State private var receiptToShare: ReceiptDocument?
+    @State private var askingRegister = false
     @GestureState private var tearDrag: CGFloat = 0
 
     private var language: AppLanguage { viewModel.profile.settings.selectedLanguage }
@@ -92,8 +93,11 @@ struct MainView: View {
 
                 if viewModel.currentReceipt != nil && !viewModel.isPrinting { tearHandle }
 
-                if viewModel.currentReceipt == nil || !viewModel.hasPrintedToday {
-                    dailyButton
+                HStack(spacing: 8) {
+                    if viewModel.currentReceipt == nil || !viewModel.hasPrintedToday || viewModel.currentReceipt?.isRegisterAnswer == true {
+                        dailyButton
+                    }
+                    askRegisterButton
                 }
                 terminalActions
             }
@@ -181,6 +185,7 @@ struct MainView: View {
     }
 
     private func showDailyReceipt() {
+        askingRegister = false
         presentedSheet = nil
         receiptToShare = nil
         viewModel.openDailyIfAvailable()
@@ -283,12 +288,46 @@ struct MainView: View {
             Text(viewModel.hasPrintedToday
                 ? language.text(russian: "ОТКРЫТЬ ЧЕК ДНЯ", english: "OPEN DAILY RECEIPT", ukrainian: "ВІДКРИТИ ЧЕК ДНЯ")
                 : language.text(russian: "ПРОБИТЬ ЧЕК ДНЯ", english: "PRINT DAILY RECEIPT", ukrainian: "ПРОБИТИ ЧЕК ДНЯ"))
-                .font(.system(size: 15, weight: .black, design: .monospaced))
+                .font(.system(size: 14, weight: .black, design: .monospaced))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 5)
                 .frame(maxWidth: .infinity)
                 .frame(height: 54)
         }
         .buttonStyle(TerminalKeyStyle(color: OracleTheme.red))
         .disabled(viewModel.isBusy)
+    }
+
+    private var askRegisterButton: some View {
+        Button {
+            askingRegister = true
+        } label: {
+            Label(language.askRegisterTitle.uppercased(), systemImage: "questionmark.circle.fill")
+                .font(.system(size: 14, weight: .black, design: .monospaced))
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity, minHeight: 54)
+        }
+        .buttonStyle(TerminalKeyStyle(color: OracleTheme.teal, foreground: OracleTheme.ink))
+        .disabled(viewModel.isBusy)
+        .accessibilityLabel(language.askRegisterTitle)
+        .accessibilityIdentifier("ask-register")
+        .alert(language.askRegisterTitle, isPresented: $askingRegister) {
+            Button(language.text(russian: "Пробить ответ", english: "Print answer", ukrainian: "Пробити відповідь")) {
+                viewModel.printRegisterAnswer()
+            }
+            Button(language.text(russian: "Отмена", english: "Cancel", ukrainian: "Скасувати"), role: .cancel) {}
+        } message: {
+            Text(language.text(
+                russian: "Загадай вопрос, на который можно ответить «да» или «нет». Вводить его не нужно.",
+                english: "Think of a yes or no question. No need to type it.",
+                ukrainian: "Загадай питання, на яке можна відповісти «так» чи «ні». Вводити його не потрібно."
+            ) + "\n\n" + language.answerDisclaimer)
+        }
     }
 
     private var terminalActions: some View {
@@ -300,7 +339,8 @@ struct MainView: View {
             ) {
                 presentedSheet = .cancel
             }
-            .disabled(viewModel.currentReceipt == nil)
+            .disabled(viewModel.currentReceipt?.items.isEmpty != false)
+            .opacity(viewModel.currentReceipt?.isRegisterAnswer == true ? 0.4 : 1)
 
             actionButton(
                 icon: "square.and.arrow.up",
