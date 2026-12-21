@@ -11,7 +11,7 @@ public struct FateStoreImprint: Codable, Equatable {
 }
 
 public enum FateStore: String, CaseIterable, Identifiable, Sendable {
-    case classic, hope, bureau, night
+    case classic, hope, bureau, night, newYear
 
     public var id: String { rawValue }
 
@@ -25,6 +25,8 @@ public enum FateStore: String, CaseIterable, Identifiable, Sendable {
             language.text(russian: "Бюро странных решений", english: "Bureau of Odd Decisions", ukrainian: "Бюро дивних рішень")
         case .night:
             language.text(russian: "Круглосуточный отдел случайностей", english: "24/7 Department of Chance", ukrainian: "Цілодобовий відділ випадковостей")
+        case .newYear:
+            language.text(russian: "Новогодняя лавка", english: "New Year Shop", ukrainian: "Новорічна крамниця")
         }
     }
 
@@ -61,6 +63,14 @@ public enum FateStore: String, CaseIterable, Identifiable, Sendable {
             ]
             stamp = "* N-03 · 24/7 *"
             farewell = language.text(russian: "Заходи в любое время. Мы не спим.", english: "Come by anytime. We never sleep.", ukrainian: "Заходь будь-коли. Ми не спимо.")
+        case .newYear:
+            cashiers = [
+                language.text(russian: "Мандаринка", english: "Clementine", ukrainian: "Мандаринка"),
+                language.text(russian: "Снежок", english: "Snowball", ukrainian: "Сніжок"),
+                language.text(russian: "Пан Гирлянда", english: "Mr. Twinkle", ukrainian: "Пан Гірлянда")
+            ]
+            stamp = language.text(russian: "* Y-04 · С НОВЫМ ГОДОМ *", english: "* Y-04 · HAPPY NEW YEAR *", ukrainian: "* Y-04 · З НОВИМ РОКОМ *")
+            farewell = language.text(russian: "Сдача — горсть конфетти.", english: "Your change is a handful of confetti.", ukrainian: "Решта — жменя конфеті.")
         }
         var receipt = document
         let number = UInt(document.number) ?? 0
@@ -74,9 +84,10 @@ public enum FateStore: String, CaseIterable, Identifiable, Sendable {
     /// A fixed example, independent of the profile, daily quota and generator.
     public func preview(language: AppLanguage) -> ReceiptDocument {
         let sampleID = UUID(uuidString: "00000000-0000-0000-0000-000000001002")!
+        let seasonal = self == .newYear ? NewYearContent.fallback(language) : nil
         let item = ReceiptItem(
             id: sampleID,
-            displayName: language.text(russian: "Минута для себя", english: "A minute for yourself", ukrainian: "Хвилинка для себе"),
+            displayName: seasonal?.items.first ?? language.text(russian: "Минута для себя", english: "A minute for yourself", ukrainian: "Хвилинка для себе"),
             price: "0.00"
         )
         return issue(ReceiptDocument(
@@ -84,7 +95,7 @@ public enum FateStore: String, CaseIterable, Identifiable, Sendable {
             shop: language.text(russian: "ОБРАЗЕЦ", english: "SAMPLE", ukrainian: "ЗРАЗОК"),
             cashier: language.text(russian: "Случай", english: "Chance", ukrainian: "Випадок"),
             number: "1002", dateText: "—", items: [item], notices: [], total: "0.00", payment: nil,
-            prediction: language.text(
+            prediction: seasonal?.wishes.first ?? language.text(
                 russian: "Небольшой шаг сегодня тоже считается.", english: "A small step today still counts.",
                 ukrainian: "Маленький крок сьогодні теж рахується."
             ),

@@ -14,6 +14,8 @@ enum ReceiptImageRenderer {
         let imprint = receipt.storeImprint
         let palette = ReceiptPalette(kind: receipt.kind, imprint: imprint)
         let headerGap: CGFloat = imprint != nil && receipt.kind.isRare ? 92 : 0
+        let isNewYear = imprint?.store == .newYear
+        let garlandHeight: CGFloat = isNewYear ? 100 : 0
 
         let measured = receipt.textLines.enumerated().map { index, line -> CGFloat in
             if line == imprint?.stamp { return 112 }
@@ -27,7 +29,8 @@ enum ReceiptImageRenderer {
             )
             return ceil(max(font.lineHeight, rect.height))
         }
-        let paperHeight = measured.reduce(0, +) + CGFloat(max(0, measured.count - 1)) * lineSpacing + 190 + headerGap
+        let paperHeight = measured.reduce(0, +) + CGFloat(max(0, measured.count - 1)) * lineSpacing
+            + 190 + headerGap + garlandHeight
         let canvasHeight = paperHeight + 140
         // A transferred paper may be much taller than one printed by this terminal.
         let format = UIGraphicsImageRendererFormat()
@@ -36,7 +39,7 @@ enum ReceiptImageRenderer {
 
         return renderer.image { context in
             let graphics = context.cgContext
-            UIColor(red: 22 / 255, green: 22 / 255, blue: 21 / 255, alpha: 1).setFill()
+            UIColor(isNewYear ? OracleTheme.winterInk : OracleTheme.background).setFill()
             graphics.fill(CGRect(x: 0, y: 0, width: canvasWidth, height: canvasHeight))
 
             let paperRect = CGRect(x: paperX, y: 54, width: paperWidth, height: paperHeight)
@@ -48,6 +51,12 @@ enum ReceiptImageRenderer {
             graphics.restoreGState()
 
             var y = paperRect.minY + 78 + headerGap
+            if isNewYear {
+                // Keep the ornament below any anomaly stamp and out of the printed lines.
+                let strip = CGRect(x: contentX, y: y, width: contentWidth, height: garlandHeight * 0.76)
+                NewYearGarland.draw(in: strip, onDark: false, context: graphics)
+                y += garlandHeight
+            }
             for (index, line) in receipt.textLines.enumerated() {
                 if let imprint, line == imprint.stamp {
                     drawStoreSeal(imprint, center: CGPoint(x: paperRect.midX, y: y + measured[index] / 2),
@@ -102,6 +111,7 @@ enum ReceiptImageRenderer {
         let paper = CGRect(origin: .zero, size: size).insetBy(dx: 64, dy: story ? 220 : 64)
         let column = paper.insetBy(dx: 60, dy: 0)
         let palette = ReceiptPalette(kind: kind, imprint: content.storeImprint)
+        let isNewYear = content.storeImprint?.store == .newYear
         let ink = UIColor(palette.ink)
         let red = UIColor(red: 197 / 255, green: 58 / 255, blue: 43 / 255, alpha: 1)
         let accent = kind == .regular && content.storeImprint == nil ? red : UIColor(palette.accent)
@@ -109,9 +119,13 @@ enum ReceiptImageRenderer {
 
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
             let graphics = context.cgContext
-            UIColor(red: 22 / 255, green: 22 / 255, blue: 21 / 255, alpha: 1).setFill()
+            UIColor(isNewYear ? OracleTheme.winterInk : OracleTheme.background).setFill()
             graphics.fill(CGRect(origin: .zero, size: size))
             drawCardPaper(paper, color: UIColor(palette.paper), context: graphics)
+            if isNewYear {
+                let strip = CGRect(x: paper.minX, y: 0, width: paper.width, height: paper.minY)
+                NewYearGarland.draw(in: strip.insetBy(dx: 0, dy: strip.height * 0.12), onDark: true, context: graphics)
+            }
             let mark = CGPoint(x: column.midX, y: y(0.085))
             if let imprint = content.storeImprint {
                 drawStoreSeal(imprint, center: mark, size: story ? 36 : 30, color: accent, context: graphics)

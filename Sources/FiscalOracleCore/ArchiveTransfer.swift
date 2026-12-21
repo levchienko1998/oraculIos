@@ -294,7 +294,8 @@ public struct ArchiveTransfer {
             document.androidOriginal = AndroidOriginal(id: id, text: text, role: role, day: day, itemLines: itemLines)
             if lines.count > 2 {
                 let stamp = lines[lines.count - 2]
-                for (prefix, store) in [("+ H-01", FateStore.hope), ("[ B-02", .bureau), ("* N-03", .night)]
+                for (prefix, store) in [("+ H-01", FateStore.hope), ("[ B-02", .bureau), ("* N-03", .night),
+                                        ("* Y-04 · ", .newYear)]
                     where stamp.hasPrefix(prefix) {
                     document.storeImprint = FateStoreImprint(storeKey: store.rawValue, title: lines[0],
                                                             stamp: stamp, farewell: lines[lines.count - 1])

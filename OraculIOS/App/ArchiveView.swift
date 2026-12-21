@@ -153,7 +153,7 @@ struct ArchiveView: View {
                         .opacity(0.56)
                 }
                 Spacer()
-                Text(receipt.typeLabel)
+                Text(receipt.isWishReceipt ? receipt.shop.uppercased() : receipt.typeLabel)
                     .font(.system(size: 9, weight: .black, design: .monospaced))
                     .foregroundStyle(badge)
                     .padding(.horizontal, 7)
@@ -173,7 +173,7 @@ struct ArchiveView: View {
                 StoreStampView(imprint: imprint)
                     .foregroundStyle(palette.accent)
             }
-            Text(receipt.shop)
+            Text(receipt.isWishReceipt ? receipt.cashier : receipt.shop)
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
             Text(receipt.prediction.isEmpty ? receipt.plainText : receipt.prediction)
                 .font(.system(size: 11, design: .monospaced))

@@ -1,4 +1,5 @@
 .DS_Store
+/BetaBuilds/
 .build/
 .swiftpm/
 DerivedData/
@@ -7,3 +8,8 @@ xcuserdata/
 *.ipa
 *.dSYM.zip
 *.dSYM
+*.xcarchive/
+*.p12
+*.mobileprovision
+*.p8
+*.pem

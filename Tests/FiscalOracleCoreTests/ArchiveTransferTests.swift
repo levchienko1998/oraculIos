@@ -43,6 +43,66 @@ final class ArchiveTransferTests: XCTestCase {
                        try JSONSerialization.jsonObject(with: data) as? NSDictionary)
     }
 
+    func testAndroidWishKeepsPrintedStampAndCanceledLineOnReexport() throws {
+        let text = """
+        Новорічна крамниця
+        Чек бажань
+        Касир: Сніжок
+        ЧЕК № 1003 / БОНУС
+        Дата: 31.12.2026 23:59
+        ------------------------------
+        1 x Мандарин удачі 0.00
+        1 x Зірка для ялинки 0.00
+        1 x Дванадцятий удар 0.00
+        1 x Імбирний пряник 0.00
+        ------------------------------
+        РАЗОМ: одне заповітне бажання
+
+        ПЕРЕДБАЧЕННЯ:
+        Твоє бажання прийнято без черги.
+
+        Загадай бажання та збережи чек.
+        * Y-04 · З НОВИМ РОКОМ *
+        Решта — жменя конфеті.
+        """
+        let id = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+        let data = try updated(ArchiveTransfer.export(OracleProfile())) {
+            $0["receipts"] = [["text": text, "id": id, "language": "uk", "day": "2026-12-31",
+                               "role": "bonus", "kind": "regular", "favorite": true, "canceledLines": [8]] as [String: Any]]
+        }
+        let profile = try restore(data)
+        let wish = try XCTUnwrap(profile.history.first)
+        XCTAssertTrue(wish.isWishReceipt)
+        XCTAssertTrue(wish.isCanceledLine(at: 8))
+        XCTAssertEqual(wish.cardContent(for: .forecast)?.storeImprint?.stamp, "* Y-04 · З НОВИМ РОКОМ *")
+        XCTAssertEqual(wish.prediction, "Твоє бажання прийнято без черги.")
+        let exported = try ArchiveTransfer.export(profile)
+        XCTAssertEqual(try JSONSerialization.jsonObject(with: exported) as? NSDictionary,
+                       try JSONSerialization.jsonObject(with: data) as? NSDictionary)
+    }
+
+    func testNativeWishKeepsPrintedLanguageAndDesignAfterChangingShopsAndTransferring() throws {
+        for language in AppLanguage.allCases {
+            var profile = OracleProfile()
+            profile.settings.fateStore = .newYear
+            profile.settings.selectedLanguage = language
+            var random = SeededOracleRandom(seed: 1002)
+            let generator = ReceiptGenerator(content: try .load(language: language), language: language)
+            let wish = generator.generateWishReceipt(profile: &profile, random: &random)
+            profile.addToHistory(wish)
+            profile.settings.fateStore = .night
+            profile.settings.selectedLanguage = language == .english ? .ukrainian : .english
+            let saved = try JSONDecoder().decode(OracleProfile.self, from: JSONEncoder().encode(profile))
+            let restored = try restore(ArchiveTransfer.export(saved))
+            let paper = try XCTUnwrap(restored.history.first)
+            XCTAssertTrue(paper.isWishReceipt)
+            XCTAssertEqual(paper.receiptLanguage, language)
+            XCTAssertEqual(paper.plainText, wish.plainText)
+            XCTAssertEqual(paper.cardContent(for: .forecast)?.storeImprint, wish.storeImprint)
+            XCTAssertEqual(paper.cardContent(for: .item(wish.items[0].id))?.storeImprint, wish.storeImprint)
+        }
+    }
+
     func testIOSFileReturnedByAndroidRetainsItsNativeDocumentAndIdentity() throws {
         let data = try fixture("ios-via-android")
         let restored = try restore(data)

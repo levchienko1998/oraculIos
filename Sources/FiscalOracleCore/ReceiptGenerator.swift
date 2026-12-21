@@ -173,6 +173,38 @@ public struct ReceiptGenerator {
         )
     }
 
+    private var winterCatalog: NewYearContent {
+        guard let catalog = content.newYear, Set(catalog.items).count >= 4, Set(catalog.wishes).count >= 2
+        else { return .fallback(language) }
+        return catalog
+    }
+
+    public func generateWishReceipt<R: OracleRandomSource>(
+        profile: inout OracleProfile, now: Date = Date(), random: inout R
+    ) -> ReceiptDocument {
+        let catalog = winterCatalog
+        let items = pickItems(count: 4, probeTheme: nil, pool: ToneBuckets(positive: catalog.items),
+                              profile: &profile, random: &random)
+        // Keep wishes independent of the forecast history, even when alternating receipt types.
+        let window = Set(catalog.wishes).count - 1
+        let history = (profile.recentWishes ?? []).prefix(window)
+        let available = catalog.wishes.filter { !history.contains($0) }
+        let wish = available[random.nextInt(upperBound: available.count)]
+        profile.recentWishes = [wish] + history.prefix(window - 1)
+        recordGenerated(daily: false, tone: nil, kind: .regular, now: now, profile: &profile)
+        return FateStore.newYear.issue(ReceiptDocument(
+            createdAt: now, kind: .regular, isDaily: false, shop: language.wishReceiptTitle,
+            cashier: "", number: String(1_000 + random.nextInt(upperBound: 9_000)),
+            dateText: ReceiptDates.receiptDate(now, language: language), items: items, notices: [],
+            total: language.text(russian: "одно заветное желание", english: "one heartfelt wish", ukrainian: "одне заповітне бажання"),
+            payment: language.text(russian: "искра надежды", english: "a spark of hope", ukrainian: "іскра надії"),
+            prediction: wish,
+            footer: language.text(russian: "Загадай желание и сохрани чек.", english: "Make a wish and keep the receipt.",
+                                  ukrainian: "Загадай бажання та збережи чек."),
+            language: language
+        ))
+    }
+
     public func generate<R: OracleRandomSource>(
         daily: Bool,
         profile: inout OracleProfile,
@@ -199,7 +231,14 @@ public struct ReceiptGenerator {
         switch kind {
         case .regular:
             let count = 4 + random.nextInt(upperBound: 2)
-            let items = pickItems(count: count, probeTheme: probeTheme, pool: pool?.items, profile: &profile, random: &random)
+            // Reuse the number so decorating an ordinary receipt doesn't change the forecast or next draw.
+            var festiveItem: String?
+            if profile.settings.fateStore == .newYear, pool == nil, let index = Int(number) {
+                let catalog = winterCatalog
+                festiveItem = catalog.items[index % catalog.items.count]
+            }
+            let items = pickItems(count: count, probeTheme: probeTheme, pool: pool?.items, profile: &profile,
+                                  festiveItem: festiveItem, random: &random)
             let pickedPrediction = themedPrediction ?? pickPrediction(profile: &profile, now: now, random: &random)
             document = ReceiptDocument(
                 createdAt: now,
@@ -402,7 +441,8 @@ public struct ReceiptGenerator {
         profile: OracleProfile,
         random: inout R
     ) -> [ReceiptOffer] {
-        guard !receipt.isRegisterAnswer, !profile.settings.supportModeEnabled, !content.themes.isEmpty else { return [] }
+        guard !receipt.isRegisterAnswer, !receipt.isWishReceipt, !profile.settings.supportModeEnabled,
+              !content.themes.isEmpty else { return [] }
         let existing = Set(receipt.items.map(\.canonicalName))
         var availableThemes = content.themes
         var offers: [ReceiptOffer] = []
@@ -447,7 +487,7 @@ public struct ReceiptGenerator {
 
     public func recordShare(of receipt: ReceiptDocument, profile: inout OracleProfile) {
         profile.shareCount += 1
-        guard !receipt.isRegisterAnswer else { return }
+        guard !receipt.isRegisterAnswer, !receipt.isWishReceipt else { return }
         if receipt.kind.isRare { profile.rareShareCount += 1 }
         if let tone = content.tone(ofPrediction: receipt.prediction) {
             profile.sharedToneCounts[tone.rawValue, default: 0] += 1
@@ -498,6 +538,7 @@ public struct ReceiptGenerator {
         pool: ToneBuckets?,
         profile: inout OracleProfile,
         price: String = "0.00",
+        festiveItem: String? = nil,
         random: inout R
     ) -> [ReceiptItem] {
         var selected: [String] = []
@@ -528,6 +569,7 @@ public struct ReceiptGenerator {
             }
         }
 
+        if let festiveItem, !selected.isEmpty { selected[selected.count - 1] = festiveItem }
         let visible = Array(selected.prefix(count))
         for item in visible.reversed() {
             profile.remember(item, at: \.recentItems, limit: 45)

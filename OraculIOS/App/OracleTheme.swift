@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum OracleTheme {
     static let background = Color(red: 22 / 255, green: 22 / 255, blue: 21 / 255)
@@ -10,6 +11,10 @@ enum OracleTheme {
     static let teal = Color(red: 46 / 255, green: 196 / 255, blue: 182 / 255)
     static let yellow = Color(red: 235 / 255, green: 194 / 255, blue: 54 / 255)
     static let green = Color(red: 62 / 255, green: 159 / 255, blue: 87 / 255)
+    static let winterPaper = Color(red: 1, green: 247 / 255, blue: 228 / 255)
+    static let winterInk = Color(red: 18 / 255, green: 59 / 255, blue: 50 / 255)
+    static let winterRed = Color(red: 167 / 255, green: 39 / 255, blue: 53 / 255)
+    static let winterGold = Color(red: 1, green: 205 / 255, blue: 96 / 255)
 
     static func paperColor(for kind: ReceiptKind) -> Color {
         switch kind {
@@ -68,6 +73,10 @@ struct ReceiptPalette {
             paper = Color(red: 238 / 255, green: 240 / 255, blue: 1)
             ink = Color(red: 29 / 255, green: 36 / 255, blue: 69 / 255)
             accent = Color(red: 65 / 255, green: 69 / 255, blue: 144 / 255)
+        case .newYear:
+            paper = OracleTheme.winterPaper
+            ink = OracleTheme.winterInk
+            accent = OracleTheme.winterRed
         }
     }
 }
@@ -88,8 +97,84 @@ struct StoreSeal: Shape {
             path.addRect(rect)
             path.addRect(rect.insetBy(dx: unit * 3, dy: unit * 3))
         case .night: path.addRect(rect)
+        case .newYear:
+            // Clipped corners and two ribbon holes give the stamp a gift-tag silhouette.
+            let cut = min(unit * 6, rect.height / 3, rect.width / 4)
+            path.move(to: CGPoint(x: rect.minX + cut, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + cut))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - cut))
+            path.addLine(to: CGPoint(x: rect.maxX - cut, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX + cut, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - cut))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + cut))
+            path.closeSubpath()
+            for x in [rect.minX + cut, rect.maxX - cut] {
+                path.addEllipse(in: CGRect(x: x - 1.5 * unit, y: rect.midY - 1.5 * unit, width: 3 * unit, height: 3 * unit))
+            }
         }
         return path
+    }
+}
+
+/// A single vector drawing for the paper roll, the terminal and the exported PNGs.
+struct NewYearGarland: View {
+    var onDark = false
+
+    var body: some View {
+        Canvas { context, size in
+            context.withCGContext { cg in
+                Self.draw(in: CGRect(origin: .zero, size: size), onDark: onDark, context: cg)
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    nonisolated static func draw(in rect: CGRect, onDark: Bool, context: CGContext) {
+        let h = min(rect.height, rect.width / 8)
+        guard h > 0 else { return }
+        let gold = onDark ? UIColor(OracleTheme.winterGold) : UIColor(red: 0.85, green: 0.56, blue: 0.07, alpha: 1)
+        let green = onDark ? UIColor(red: 0.46, green: 0.83, blue: 0.63, alpha: 1) : UIColor(OracleTheme.winterInk)
+        let red = onDark ? UIColor(OracleTheme.red) : UIColor(OracleTheme.winterRed)
+        let colors = [red, gold, green, red]
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.translateBy(x: rect.midX, y: rect.midY - 0.44 * h)
+        context.setLineWidth(0.046 * h)
+        context.setLineCap(.round)
+        context.setStrokeColor((onDark ? gold : green).cgColor)
+        for end in [-rect.width * 0.49, rect.width * 0.49] {
+            context.move(to: .zero)
+            context.addQuadCurve(to: CGPoint(x: end, y: 0), control: CGPoint(x: end / 2, y: 0.72 * h))
+            context.strokePath()
+            for (i, color) in colors.enumerated() {
+                let t = CGFloat(i + 1) / CGFloat(colors.count + 1)
+                let x = end * t
+                let y = 1.44 * h * t * (1 - t) // point on the quadratic string
+                let radius = (i.isMultiple(of: 2) ? 0.14 : 0.18) * h
+                let center = y + 0.12 * h + radius
+                context.move(to: CGPoint(x: x, y: y))
+                context.addLine(to: CGPoint(x: x, y: center))
+                context.strokePath()
+                context.setFillColor(color.cgColor)
+                context.fillEllipse(in: CGRect(x: x - radius, y: center - radius, width: 2 * radius, height: 2 * radius))
+                context.setFillColor(UIColor.white.withAlphaComponent(0.8).cgColor)
+                context.fillEllipse(in: CGRect(x: x - radius / 2, y: center - radius / 2,
+                                               width: radius / 2, height: radius / 2))
+            }
+        }
+        context.move(to: .zero)
+        context.addLine(to: CGPoint(x: 0, y: h * 0.3))
+        context.strokePath()
+        context.setFillColor(gold.cgColor)
+        context.move(to: CGPoint(x: 0, y: 0.12 * h))
+        for i in 1..<10 {
+            let angle = CGFloat(i) * .pi / 5
+            let r = (i.isMultiple(of: 2) ? 0.39 : 0.19) * h
+            context.addLine(to: CGPoint(x: sin(angle) * r, y: 0.51 * h - cos(angle) * r))
+        }
+        context.fillPath()
     }
 }
 

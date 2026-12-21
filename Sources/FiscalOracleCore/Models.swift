@@ -61,6 +61,7 @@ public struct ReceiptContent: Equatable {
     public var serviceDocumentPredictions: [String]
     public var classifiedPredictions: [String]
     var registerAnswers: [RegisterAnswer] = []
+    var newYear: NewYearContent?
 
     public static let fallback = ReceiptContent(
         shops: ["Киоск случайностей", "Касса жизненных мелочей"],
@@ -459,6 +460,7 @@ public struct TerminalSettings: Codable, Equatable {
     public var printerSound: Bool?
     private var receiptThemeKey: String?
     private var fateStoreKey: String?
+    var dismissedNewYearSeason: Int?
     private var supportMode: Bool?
     private var dailyReminderEnabled: Bool?
     private var dailyReminderMinutes: Int?
@@ -535,6 +537,7 @@ public struct OracleProfile: Codable, Equatable {
     public var likedItems: [String] = []
     public var recentThemes: [String] = []
     public var recentPredictions: [String] = []
+    var recentWishes: [String]?
     public var recentRareKinds: [String] = []
     public var recentRarePredictions: [String: [String]] = [:]
     public var dailyReceiptCount = 0

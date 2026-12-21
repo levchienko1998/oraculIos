@@ -128,7 +128,9 @@ struct SettingsView: View {
             .padding(13)
             divider
             NavigationLink {
-                FateStorePicker(language: language, selection: $viewModel.profile.settings.fateStore)
+                FateStorePicker(language: language, selection: Binding(
+                    get: { viewModel.profile.settings.fateStore }, set: viewModel.selectStore
+                ))
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(language.storesTitle.uppercased())
@@ -320,16 +322,16 @@ private extension AppLanguage {
     }
 }
 
-private struct FateStorePicker: View {
+struct FateStorePicker: View {
     let language: AppLanguage
     @Binding var selection: FateStore
     @State private var preview: FateStore
     @Environment(\.dismiss) private var dismiss
 
-    init(language: AppLanguage, selection: Binding<FateStore>) {
+    init(language: AppLanguage, selection: Binding<FateStore>, preview: FateStore? = nil) {
         self.language = language
         _selection = selection
-        _preview = State(initialValue: selection.wrappedValue)
+        _preview = State(initialValue: preview ?? selection.wrappedValue)
     }
 
     var body: some View {
@@ -349,6 +351,10 @@ private struct FateStorePicker: View {
                                     .multilineTextAlignment(.leading)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
+                                if store == .newYear {
+                                    Image(systemName: "gift.fill").foregroundStyle(OracleTheme.winterGold)
+                                        .accessibilityHidden(true)
+                                }
                             }
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
@@ -358,12 +364,22 @@ private struct FateStorePicker: View {
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(preview == store ? .isSelected : [])
                         .accessibilityIdentifier("store-" + store.rawValue)
-                        if store != .night { Divider().overlay(OracleTheme.muted.opacity(0.22)) }
+                        if store != FateStore.allCases.last { Divider().overlay(OracleTheme.muted.opacity(0.22)) }
                     }
                 }
                 .foregroundStyle(.white)
                 .background(OracleTheme.panel, in: RoundedRectangle(cornerRadius: 10))
 
+                if preview == .newYear {
+                    Text(language.text(
+                        russian: "Зимние товары и три кассира. Бонусный «Чек желаний» не заменяет чек дня.",
+                        english: "Winter items and three cashiers. The bonus Wish receipt doesn't use up your daily receipt.",
+                        ukrainian: "Зимові товари й троє касирів. Бонусний «Чек бажань» не замінює чек дня."
+                    ))
+                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                    .foregroundStyle(OracleTheme.winterGold)
+                    .multilineTextAlignment(.center)
+                }
                 Text(language.text(
                     russian: "Образец не печатается и не попадает в архив.",
                     english: "This sample won’t be printed or saved.",

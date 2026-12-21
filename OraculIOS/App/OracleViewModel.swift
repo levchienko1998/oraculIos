@@ -114,6 +114,24 @@ final class OracleViewModel: ObservableObject {
         startPrinting(receipt)
     }
 
+    func printWishReceipt() {
+        guard !isBusy, profile.settings.fateStore == .newYear else { return }
+        reloadGeneratorIfNeeded()
+        let receipt = generator.generateWishReceipt(profile: &profile, random: &random)
+        startPrinting(receipt)
+    }
+
+    func selectStore(_ store: FateStore) {
+        profile.settings.fateStore = store
+        dismissSeasonSuggestion()
+    }
+
+    func dismissSeasonSuggestion() {
+        if let season = NewYearSeason.id() {
+            profile.settings.dismissedNewYearSeason = season
+        }
+    }
+
     func printRegisterAnswer() {
         guard !isBusy else { return }
         reloadGeneratorIfNeeded()

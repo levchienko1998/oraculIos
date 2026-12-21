@@ -72,7 +72,7 @@ public extension ReceiptDocument {
             label: label,
             text: text,
             receiptNumber: "\(numberLabel) \(number)",
-            typeLabel: typeLabel,
+            typeLabel: isWishReceipt ? shop.uppercased() : typeLabel,
             shareText: [quote, disclaimer].compactMap { $0 }.joined(separator: "\n"),
             disclaimer: disclaimer,
             isCanceled: isCanceled

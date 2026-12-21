@@ -29,11 +29,13 @@ struct ReceiptPaperShape: Shape {
 struct BlankReceiptView: View {
     let language: AppLanguage
     var hasPrintedToday = false
+    var festive = false
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "receipt")
+            Image(systemName: festive ? "gift.fill" : "receipt")
                 .font(.system(size: 38, weight: .light))
+                .foregroundStyle(festive ? OracleTheme.winterRed : OracleTheme.ink)
             Text(hasPrintedToday
                 ? language.text(russian: "ЧЕК СОХРАНЕН", english: "RECEIPT SAVED", ukrainian: "ЧЕК ЗБЕРЕЖЕНО")
                 : language.text(russian: "КАССА ГОТОВА", english: "REGISTER READY", ukrainian: "КАСА ГОТОВА"))
@@ -47,13 +49,16 @@ struct BlankReceiptView: View {
             ))
                 .font(.system(.caption, design: .monospaced))
                 .multilineTextAlignment(.center)
-                .foregroundStyle(OracleTheme.ink.opacity(0.62))
+                .foregroundStyle((festive ? OracleTheme.winterInk : OracleTheme.ink).opacity(0.75))
         }
-        .foregroundStyle(OracleTheme.ink)
+        .foregroundStyle(festive ? OracleTheme.winterInk : OracleTheme.ink)
         .padding(.horizontal, 28)
         .padding(.vertical, 50)
         .frame(maxWidth: .infinity)
-        .background(ReceiptPaperShape().fill(OracleTheme.paper))
+        .background(ReceiptPaperShape().fill(festive ? OracleTheme.winterPaper : OracleTheme.paper))
+        .overlay(alignment: .top) {
+            if festive { NewYearGarland().frame(height: 32).padding(.horizontal, 14) }
+        }
         .padding(.bottom, 8)
         .accessibilityElement(children: .combine)
     }
@@ -92,6 +97,11 @@ struct ReceiptPaperView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if receipt.storeImprint?.store == .newYear {
+                NewYearGarland()
+                    .frame(height: 27)
+                    .padding(.bottom, 8)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                     if let imprint = receipt.storeImprint, line == imprint.stamp {

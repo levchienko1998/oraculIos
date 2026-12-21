@@ -22,6 +22,7 @@
 		A10000000000000000000017 /* DailyFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* DailyFeatures.swift */; };
 		A1000000000000000000001C /* RegisterAnswer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001C /* RegisterAnswer.swift */; };
 		A1000000000000000000001D /* FateStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001D /* FateStore.swift */; };
+		A10000000000000000000023 /* NewYear.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000023 /* NewYear.swift */; };
 		A1000000000000000000001E /* WeeklyReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001E /* WeeklyReport.swift */; };
 		A10000000000000000000020 /* ArchiveTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* ArchiveTransfer.swift */; };
 		A10000000000000000000018 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* WidgetSnapshot.swift */; };
@@ -37,6 +38,7 @@
 		A1000000000000000000000C /* ProfileRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000C /* ProfileRepository.swift */; };
 		A10000000000000000000014 /* ReceiptSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* ReceiptSharing.swift */; };
 		A1000000000000000000000D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000D /* Assets.xcassets */; };
+		A10000000000000000000022 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000022 /* PrivacyInfo.xcprivacy */; };
 		A1000000000000000000000E /* Content in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000E /* Content */; };
 		A1000000000000000000000F /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
@@ -83,6 +85,7 @@
 		B10000000000000000000017 /* DailyFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyFeatures.swift; sourceTree = "<group>"; };
 		B1000000000000000000001C /* RegisterAnswer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RegisterAnswer.swift; sourceTree = "<group>"; };
 		B1000000000000000000001D /* FateStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FateStore.swift; sourceTree = "<group>"; };
+		B10000000000000000000023 /* NewYear.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewYear.swift; sourceTree = "<group>"; };
 		B1000000000000000000001E /* WeeklyReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReport.swift; sourceTree = "<group>"; };
 		B10000000000000000000020 /* ArchiveTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveTransfer.swift; sourceTree = "<group>"; };
 		B10000000000000000000018 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
@@ -102,6 +105,7 @@
 		B1000000000000000000000C /* ProfileRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileRepository.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* ReceiptSharing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptSharing.swift; sourceTree = "<group>"; };
 		B1000000000000000000000D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = OraculIOS/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		B10000000000000000000022 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = OraculIOS/PrivacyInfo.xcprivacy; sourceTree = SOURCE_ROOT; };
 		B1000000000000000000000E /* Content */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Content; path = Sources/FiscalOracleCore/Resources/Content; sourceTree = SOURCE_ROOT; };
 		B1000000000000000000000F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = OraculIOS/Resources/en.lproj/InfoPlist.strings; sourceTree = SOURCE_ROOT; };
 		B10000000000000000000010 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = OraculIOS/Resources/ru.lproj/InfoPlist.strings; sourceTree = SOURCE_ROOT; };
@@ -166,6 +170,7 @@
 				B10000000000000000000017 /* DailyFeatures.swift */,
 				B1000000000000000000001C /* RegisterAnswer.swift */,
 				B1000000000000000000001D /* FateStore.swift */,
+				B10000000000000000000023 /* NewYear.swift */,
 				B1000000000000000000001E /* WeeklyReport.swift */,
 				B10000000000000000000020 /* ArchiveTransfer.swift */,
 				B10000000000000000000018 /* WidgetSnapshot.swift */,
@@ -178,6 +183,7 @@
 			isa = PBXGroup;
 			children = (
 				B1000000000000000000000D /* Assets.xcassets */,
+				B10000000000000000000022 /* PrivacyInfo.xcprivacy */,
 				B1000000000000000000000E /* Content */,
 				B10000000000000000000012 /* InfoPlist.strings */,
 				B10000000000000000000019 /* OraculIOS.entitlements */,
@@ -282,6 +288,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000000000000000000000D /* Assets.xcassets in Resources */,
+				A10000000000000000000022 /* PrivacyInfo.xcprivacy in Resources */,
 				A1000000000000000000000E /* Content in Resources */,
 				A1000000000000000000000F /* InfoPlist.strings in Resources */,
 			);
@@ -323,6 +330,7 @@
 				A10000000000000000000017 /* DailyFeatures.swift in Sources */,
 				A1000000000000000000001C /* RegisterAnswer.swift in Sources */,
 				A1000000000000000000001D /* FateStore.swift in Sources */,
+				A10000000000000000000023 /* NewYear.swift in Sources */,
 				A1000000000000000000001E /* WeeklyReport.swift in Sources */,
 				A10000000000000000000020 /* ArchiveTransfer.swift in Sources */,
 				A10000000000000000000018 /* WidgetSnapshot.swift in Sources */,

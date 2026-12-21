@@ -2,7 +2,7 @@ import XCTest
 @testable import FiscalOracleCore
 
 final class FateStoreTests: XCTestCase {
-    private let custom: [FateStore] = [.hope, .bureau, .night]
+    private let custom = FateStore.allCases.filter { $0 != .classic }
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
     // Record every draw, including probability bounds. Force a regular or rare receipt.
@@ -90,6 +90,34 @@ final class FateStoreTests: XCTestCase {
         }
     }
 
+    func testOrdinaryNewYearReceiptsRotateOneItemWithoutChangingDrawsOrForecast() throws {
+        for language in AppLanguage.allCases {
+            let generator = ReceiptGenerator(content: try .load(language: language), language: language)
+            let catalog = try XCTUnwrap(generator.content.newYear)
+            var seen = Set<String>()
+            for offset in catalog.items.indices {
+                let daily = offset.isMultiple(of: 2)
+                var baseline = OracleProfile(), winter = OracleProfile()
+                winter.settings.fateStore = .newYear
+                var classicDraws = Draws(numberOffset: offset), winterDraws = classicDraws
+                let classic = generator.generate(daily: daily, profile: &baseline, now: now, random: &classicDraws)
+                let receipt = generator.generate(daily: daily, profile: &winter, now: now, random: &winterDraws)
+                XCTAssertFalse(receipt.isWishReceipt)
+                XCTAssertEqual(receipt.kind, .regular)
+                XCTAssertEqual(winterDraws.bounds, classicDraws.bounds)
+                XCTAssertEqual(receipt.prediction, classic.prediction)
+                XCTAssertEqual(receipt.items.count, classic.items.count)
+                let names = receipt.items.map(\.canonicalName)
+                let festive = names.filter(catalog.items.contains)
+                XCTAssertEqual(festive.count, 1)
+                XCTAssertEqual(names.filter { classic.items.map(\.canonicalName).contains($0) }.count, names.count - 1)
+                XCTAssertEqual(winter.recentItems, receipt.items.map(\.displayName))
+                seen.formUnion(festive)
+            }
+            XCTAssertEqual(seen, Set(catalog.items))
+        }
+    }
+
     func testStoresPreserveRareOddsAndAllAnomalyUnlocks() throws {
         let generator = ReceiptGenerator(content: try .load())
         for kind in ReceiptKind.rareCases {
@@ -110,6 +138,9 @@ final class FateStoreTests: XCTestCase {
         XCTAssertEqual(classic.kind, kind)
         generator.recordShare(of: classic, profile: &baseline)
         for store in custom {
+            // Only an unthemed regular receipt gets one festive item, tested separately.
+            if store == .newYear, kind == .regular, profile.settings.receiptTheme == .automatic,
+               !profile.settings.supportModeEnabled { continue }
             var decorated = profile
             decorated.settings.fateStore = store
             var draws = Draws(rare: kind.isRare)
@@ -175,6 +206,7 @@ final class FateStoreTests: XCTestCase {
                 let imprint = try XCTUnwrap(receipt.storeImprint)
                 XCTAssertEqual(imprint.store, store)
                 XCTAssertEqual(receipt.registerAnswerID, classic.registerAnswerID)
+                XCTAssertFalse(receipt.isWishReceipt)
                 XCTAssertEqual(draws.bounds, classicDraws.bounds)
                 XCTAssertEqual(receipt.textLines[1], language.askRegisterTitle)
                 XCTAssertEqual(Array(receipt.textLines.suffix(3)), [language.answerDisclaimer, imprint.stamp, imprint.farewell])

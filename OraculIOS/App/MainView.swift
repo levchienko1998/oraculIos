@@ -3,6 +3,7 @@ import SwiftUI
 private enum PresentedSheet: String, Identifiable {
     case archive
     case settings
+    case newYear
     case cancel
 
     var id: String { rawValue }
@@ -19,16 +20,23 @@ struct MainView: View {
     @GestureState private var tearDrag: CGFloat = 0
 
     private var language: AppLanguage { viewModel.profile.settings.selectedLanguage }
+    private var festive: Bool { viewModel.profile.settings.fateStore == .newYear }
 
     var body: some View {
         ZStack {
-            OracleTheme.background.ignoresSafeArea()
+            if festive {
+                LinearGradient(colors: [OracleTheme.winterInk, Color(red: 0.02, green: 0.11, blue: 0.10)],
+                               startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            } else {
+                OracleTheme.background.ignoresSafeArea()
+            }
             VStack(spacing: 10) {
                 topControls
                 HStack(spacing: 8) {
-                    Text(language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"))
+                    Text(festive ? FateStore.newYear.title(language: language).uppercased() :
+                            language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"))
                         .font(.system(size: 21, weight: .black, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(festive ? OracleTheme.winterGold : .white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     if let badge = viewModel.profile.activeAnomalyBadge {
@@ -70,7 +78,7 @@ struct MainView: View {
                                 .animation(viewModel.animatesPaper ? .easeIn(duration: 0.24) : nil, value: viewModel.isTearing)
                                 .animation(viewModel.animatesPaper ? .linear(duration: 0.08) : nil, value: viewModel.visibleLineCount)
                             } else {
-                                BlankReceiptView(language: language, hasPrintedToday: viewModel.hasPrintedToday)
+                                BlankReceiptView(language: language, hasPrintedToday: viewModel.hasPrintedToday, festive: festive)
                             }
                         }
                         .id("receipt-bottom")
@@ -78,7 +86,7 @@ struct MainView: View {
                     }
                     .background {
                         RoundedRectangle(cornerRadius: 7)
-                            .fill(OracleTheme.background)
+                            .fill(festive ? .black.opacity(0.18) : OracleTheme.background)
                     }
                     .overlay {
                         RoundedRectangle(cornerRadius: 7)
@@ -164,6 +172,24 @@ struct MainView: View {
                 )
             case .settings:
                 SettingsView(viewModel: viewModel)
+            case .newYear:
+                NavigationStack {
+                    FateStorePicker(language: language, selection: Binding(
+                        get: { viewModel.profile.settings.fateStore },
+                        set: { store in
+                            viewModel.selectStore(store)
+                            presentedSheet = nil
+                        }
+                    ), preview: .newYear)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(language.text(russian: "Закрыть", english: "Close", ukrainian: "Закрити")) {
+                                presentedSheet = nil
+                            }
+                        }
+                    }
+                }
+                .preferredColorScheme(.dark)
             case .cancel:
                 CancelItemView(
                     receipt: viewModel.currentReceipt,
@@ -203,7 +229,11 @@ struct MainView: View {
             .buttonStyle(TerminalKeyStyle(color: Color(red: 49 / 255, green: 48 / 255, blue: 44 / 255), foreground: OracleTheme.yellow))
             .accessibilityLabel(language.text(russian: "Архив чеков", english: "Receipt archive", ukrainian: "Архів чеків"))
 
-            Spacer()
+            if festive {
+                NewYearGarland(onDark: true).frame(height: 30)
+            } else {
+                Spacer()
+            }
 
             Button {
                 viewModel.printDailyReceipt()
@@ -256,10 +286,53 @@ struct MainView: View {
             labels.append(language.text(russian: "Поддержка", english: "Support", ukrainian: "Підтримка"))
         }
         if !labels.isEmpty { return labels.joined(separator: " · ").uppercased() }
+        if festive {
+            return language.text(russian: "БОНУС · ЧЕК ДНЯ СОХРАНИТСЯ", english: "BONUS · KEEPS YOUR DAILY RECEIPT",
+                                 ukrainian: "БОНУС · ЧЕК ДНЯ ЗАЛИШИТЬСЯ")
+        }
         return language.text(russian: "ТЕРМИНАЛ ПРЕДСКАЗАНИЙ", english: "FORECAST TERMINAL", ukrainian: "ТЕРМІНАЛ ПЕРЕДБАЧЕНЬ")
     }
 
-    private var printerHeader: some View {
+    @ViewBuilder private var printerHeader: some View {
+        if festive || viewModel.profile.settings.shouldSuggestNewYear() {
+            HStack(spacing: 6) {
+                Button {
+                    if festive { viewModel.printWishReceipt() } else { presentedSheet = .newYear }
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "gift.fill").foregroundStyle(OracleTheme.winterGold)
+                        VStack(spacing: 2) {
+                            Text(festive ? language.wishReceiptTitle : FateStore.newYear.title(language: language))
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                            Text(printerTitle)
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        if !festive { Image(systemName: "chevron.right").font(.caption) }
+                    }
+                    .padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(TerminalKeyStyle(color: festive ? OracleTheme.winterRed : OracleTheme.winterInk,
+                                              foreground: OracleTheme.winterPaper))
+                .disabled(viewModel.isBusy)
+                .accessibilityIdentifier(festive ? "wish-receipt" : "new-year-preview")
+                if !festive {
+                    Button(action: viewModel.dismissSeasonSuggestion) {
+                        Image(systemName: "xmark").frame(width: 44, height: 44)
+                    }
+                    .foregroundStyle(.white)
+                    .accessibilityLabel(language.text(russian: "Скрыть на этот сезон", english: "Hide for this season",
+                                                      ukrainian: "Сховати на цей сезон"))
+                }
+            }
+        } else {
+            standardPrinterHeader
+        }
+    }
+
+    private var standardPrinterHeader: some View {
         ZStack(alignment: .bottom) {
             RoundedRectangle(cornerRadius: 8)
                 .fill(OracleTheme.panel)
