@@ -218,11 +218,17 @@ struct SettingsView: View {
             divider
             terminalToggle(
                 language.text(russian: "ЗВУК ПРИНТЕРА", english: "PRINTER SOUND", ukrainian: "ЗВУК ПРИНТЕРА"),
-                isOn: $viewModel.profile.settings.printerSoundEnabled
+                isOn: Binding(get: { viewModel.profile.settings.printerSoundEnabled }, set: viewModel.setPrinterSound)
             )
-            Text(language.text(russian: "Выключен по умолчанию. Учитывает беззвучный режим iPhone.", english: "Off by default. Respects iPhone silent mode.", ukrainian: "Типово вимкнено. Враховує беззвучний режим iPhone."))
-                .font(.system(size: 9, design: .monospaced))
+            .accessibilityIdentifier("printer-sound")
+            Text(language.text(
+                russian: "При включении прозвучит образец. Если тихо, проверь громкость медиа и беззвучный режим iPhone.",
+                english: "Turn on to hear a sample. If you hear nothing, check media volume and Silent mode on your iPhone.",
+                ukrainian: "Після ввімкнення почуєш зразок. Якщо звуку немає, перевір гучність медіа й беззвучний режим iPhone."
+            ))
+                .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(OracleTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 13)
                 .padding(.bottom, 10)
             divider
@@ -258,8 +264,14 @@ struct SettingsView: View {
                             color: viewModel.profile.settings.printSpeed == speed ? OracleTheme.yellow : Color.white.opacity(0.09),
                             foreground: viewModel.profile.settings.printSpeed == speed ? OracleTheme.ink : .white
                         ))
+                        .accessibilityAddTraits(viewModel.profile.settings.printSpeed == speed ? .isSelected : [])
+                        .accessibilityIdentifier("speed-" + speed.rawValue)
                     }
                 }
+                Text(motionExplanation)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(OracleTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(13)
         }
@@ -270,6 +282,26 @@ struct SettingsView: View {
                 .stroke(Color.white.opacity(0.13), lineWidth: 1)
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var motionExplanation: String {
+        if viewModel.systemReduceMotion {
+            return language.text(
+                russian: "На iPhone включено «Уменьшение движения». Чек появится сразу при любой скорости.",
+                english: "Reduce Motion is on in iOS. Receipts appear instantly at any speed.",
+                ukrainian: "На iPhone ввімкнено «Зменшення руху». Чек з’явиться одразу за будь-якої швидкості."
+            )
+        }
+        if viewModel.profile.settings.reduceMotion {
+            return language.text(
+                russian: "Движение уменьшено: чек появляется сразу. Выключи этот режим для печати по строкам.",
+                english: "Reduced motion prints instantly. Turn it off to print line by line.",
+                ukrainian: "Рух зменшено: чек з’являється одразу. Вимкни цей режим для друку по рядках."
+            )
+        }
+        return viewModel.animatesPaper
+            ? language.text(russian: "Чек печатается по строкам.", english: "Receipts print line by line.", ukrainian: "Чек друкується по рядках.")
+            : language.text(russian: "Чек появится сразу, без анимации.", english: "Receipts appear instantly, without animation.", ukrainian: "Чек з’явиться одразу, без анімації.")
     }
 
     private var destructivePanel: some View {
@@ -316,7 +348,11 @@ struct SettingsView: View {
     }
 }
 
-private extension AppLanguage {
+extension AppLanguage {
+    var cancelItemTitle: String {
+        text(russian: "Отменить товар", english: "Cancel item", ukrainian: "Скасувати товар")
+    }
+
     var storesTitle: String {
         text(russian: "Магазины судьбы", english: "Shops of Fate", ukrainian: "Магазини долі")
     }
@@ -416,72 +452,78 @@ struct FateStorePicker: View {
 }
 
 struct CancelItemView: View {
-    let receipt: ReceiptDocument?
-    let canceledItemIDs: Set<UUID>
+    let receipt: ReceiptDocument
     let language: AppLanguage
     let onCancel: (ReceiptItem) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    private var palette: ReceiptPalette { ReceiptPalette(kind: receipt.kind, imprint: receipt.storeImprint) }
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                OracleTheme.paper.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 9) {
-                        Text(language.text(
-                            russian: "Выберите позицию, пока старший кассир не смотрит.",
-                            english: "Choose an item while the senior cashier is not looking.", ukrainian: "Оберіть позицію, поки старший касир не дивиться."
-                        ))
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(OracleTheme.ink.opacity(0.62))
-                            .multilineTextAlignment(.center)
-                            .padding(.bottom, 5)
+            ScrollView {
+                VStack(spacing: 9) {
+                    Text(language.text(
+                        russian: "Нажми на товар, чтобы вычеркнуть его из чека. Вернуть его не получится.",
+                        english: "Tap an item to cross it off the receipt. This can’t be undone.",
+                        ukrainian: "Натисни на товар, щоб викреслити його з чека. Повернути його не вийде."
+                    ))
+                    .font(.system(.subheadline, design: .rounded))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 6)
 
-                        ForEach(receipt?.items ?? []) { item in
-                            Button {
-                                onCancel(item)
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text("1 x \(item.displayName)    \(item.price)")
-                                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                        Text(canceledItemIDs.contains(item.id)
-                                            ? language.text(russian: "ПОЗИЦИЯ УЖЕ ОТМЕНЕНА", english: "ITEM ALREADY CANCELED", ukrainian: "ПОЗИЦІЮ ВЖЕ СКАСОВАНО")
-                                            : language.text(russian: "НАЖАТЬ ДЛЯ СТОРНО", english: "TAP TO VOID ITEM", ukrainian: "НАТИСНУТИ ДЛЯ СТОРНО")
-                                        )
-                                            .font(.system(size: 8.5, weight: .medium, design: .monospaced))
-                                            .foregroundStyle(OracleTheme.red)
-                                    }
-                                    Spacer()
-                                    Image(systemName: canceledItemIDs.contains(item.id) ? "checkmark.circle.fill" : "xmark.circle")
-                                        .foregroundStyle(OracleTheme.red)
-                                }
-                                .foregroundStyle(OracleTheme.ink)
-                                .padding(12)
-                                .background(Color.black.opacity(0.035))
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .stroke(OracleTheme.ink.opacity(0.18), lineWidth: 1)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(canceledItemIDs.contains(item.id))
-                        }
+                    ForEach(receipt.items) { item in
+                        itemButton(item)
                     }
-                    .padding(16)
                 }
+                .foregroundStyle(palette.ink)
+                .padding(16)
             }
-            .navigationTitle(language.text(russian: "ОХРАНА, ОТМЕНА!", english: "SECURITY, CANCEL IT!", ukrainian: "ОХОРОНО, СКАСУВАННЯ!"))
+            .background(palette.paper.ignoresSafeArea())
+            .navigationTitle(language.cancelItemTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(language.text(russian: "ПЕРЕДУМАЛ", english: "NEVER MIND", ukrainian: "ПЕРЕДУМАВ")) { dismiss() }
-                        .font(.system(.caption, design: .monospaced, weight: .bold))
-                        .foregroundStyle(OracleTheme.red)
+                    Button(language.text(russian: "Закрыть", english: "Close", ukrainian: "Закрити")) { dismiss() }
+                        .foregroundStyle(palette.ink)
                 }
             }
         }
         .preferredColorScheme(.light)
+    }
+
+    private func itemButton(_ item: ReceiptItem) -> some View {
+        let canceled = receipt.canceledItemIDs.contains(item.id)
+        let action = canceled
+            ? language.text(russian: "Уже отменено", english: "Already canceled", ukrainian: "Уже скасовано")
+            : language.cancelItemTitle
+        return Button {
+            onCancel(item)
+        } label: {
+            HStack(spacing: 10) {
+                Text(item.displayName)
+                    .font(.system(.subheadline, design: .monospaced, weight: .semibold))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .strikethrough(canceled)
+                Spacer(minLength: 0)
+                Image(systemName: canceled ? "checkmark" : "xmark")
+                    .font(.system(size: 15, weight: .bold))
+                    .frame(width: 32, height: 32)
+                    .foregroundStyle(canceled ? palette.ink : OracleTheme.winterRed)
+                    .background(canceled ? palette.ink.opacity(0.08) : OracleTheme.red.opacity(0.13), in: Circle())
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(minHeight: 54)
+            .background(Color.white.opacity(canceled ? 0.35 : 0.9), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.ink.opacity(0.12)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(canceled)
+        .accessibilityLabel("\(action): \(item.displayName)")
+        .accessibilityIdentifier("cancel-row-" + item.id.uuidString)
     }
 }

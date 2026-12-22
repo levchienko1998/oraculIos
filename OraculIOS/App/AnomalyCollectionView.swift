@@ -1,17 +1,12 @@
 import SwiftUI
 
-private extension ReceiptKind {
-    var badgeSymbol: String {
-        switch self {
-        case .paymentDeclined: "xmark.octagon.fill"
-        case .fateRefund: "arrow.uturn.backward.circle.fill"
-        case .future: "clock.fill"
-        case .serviceDocument: "doc.text.fill"
-        case .classified: "eye.slash.fill"
-        case .regular: "receipt"
-        }
+extension AppLanguage {
+    var anomalyCollectionTitle: String {
+        text(russian: "Коллекция аномалий", english: "Anomaly collection", ukrainian: "Колекція аномалій")
     }
+}
 
+private extension ReceiptKind {
     var badgeColor: Color {
         switch self {
         case .paymentDeclined: Color(red: 1, green: 0.55, blue: 0.45)
@@ -24,36 +19,99 @@ private extension ReceiptKind {
     }
 }
 
-struct AnomalyBadge: View {
+/// The same five 24-unit line drawings as the Android terminal and collection.
+private struct AnomalyIcon: Shape {
     let kind: ReceiptKind
 
+    func path(in rect: CGRect) -> Path {
+        let unit = min(rect.width, rect.height) / 24
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.midX + (x - 12) * unit, y: rect.midY + (y - 12) * unit)
+        }
+        var path = Path()
+        switch kind {
+        case .paymentDeclined:
+            path.addLines([point(3, 5), point(21, 5), point(21, 19), point(3, 19)])
+            path.closeSubpath()
+            path.addLines([point(3, 10), point(21, 10)])
+            path.addLines([point(14, 13), point(18, 17)])
+            path.addLines([point(18, 13), point(14, 17)])
+        case .fateRefund:
+            path.addLines([point(9, 4), point(3, 10), point(9, 16)])
+            path.addLines([point(4, 10), point(15, 10)])
+            path.addCurve(to: point(14, 21), control1: point(23, 10), control2: point(23, 21))
+            path.addLine(to: point(10, 21))
+        case .future:
+            path.addArc(center: point(12, 12), radius: 9 * unit, startAngle: .degrees(-90),
+                        endAngle: .zero, clockwise: true)
+            path.addLines([point(12, 7), point(12, 12), point(16, 15)])
+            path.addLines([point(16, 3), point(21, 3), point(21, 8)])
+            path.addLines([point(21, 3), point(16, 8)])
+        case .serviceDocument:
+            path.addLines([point(5, 3), point(15, 3), point(19, 7), point(19, 21), point(5, 21)])
+            path.closeSubpath()
+            path.addLines([point(14, 3), point(14, 8), point(19, 8)])
+            path.addLines([point(9, 12), point(15, 12)])
+            path.addLines([point(9, 16), point(13, 16)])
+        case .classified:
+            path.addLines([point(5, 10), point(19, 10), point(19, 21), point(5, 21)])
+            path.closeSubpath()
+            path.move(to: point(8, 10))
+            path.addArc(center: point(12, 7), radius: 4 * unit, startAngle: .degrees(180),
+                        endAngle: .degrees(360), clockwise: false)
+            path.addLine(to: point(16, 10))
+            path.addLines([point(12, 14), point(12, 17)])
+        case .regular:
+            break
+        }
+        return path
+    }
+}
+
+struct AnomalyBadge: View {
+    let kind: ReceiptKind
+    var stacked = false
+
     var body: some View {
-        Label(kind.anomalyCode, systemImage: kind.badgeSymbol)
-            .font(.system(size: 12, weight: .black, design: .monospaced))
-            .fixedSize()
-            .foregroundStyle(OracleTheme.ink)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(kind.badgeColor, in: RoundedRectangle(cornerRadius: 5))
-            .overlay {
-                RoundedRectangle(cornerRadius: 4)
-                    .inset(by: 2)
-                    .stroke(OracleTheme.ink.opacity(0.35), lineWidth: 1)
-            }
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+        let side: CGFloat = stacked ? 26 : 20
+        layout {
+            AnomalyIcon(kind: kind)
+                .stroke(style: StrokeStyle(lineWidth: side * 1.9 / 24, lineCap: .round, lineJoin: .round))
+                .frame(width: side, height: side)
+                .accessibilityHidden(true)
+            Text(kind.anomalyCode)
+                .font(.system(.caption, design: .monospaced, weight: .black))
+        }
+        .fixedSize()
+        .foregroundStyle(OracleTheme.ink)
+        .padding(.horizontal, 8)
+        .padding(.vertical, stacked ? 7 : 4)
+        .background(kind.badgeColor, in: RoundedRectangle(cornerRadius: 5))
+        .overlay {
+            RoundedRectangle(cornerRadius: 5)
+                .strokeBorder(OracleTheme.ink, lineWidth: 1)
+        }
+        .rotationEffect(.degrees(-5))
+        .accessibilityElement(children: .combine)
     }
 }
 
 private struct CollectionProgress: View {
     let profile: OracleProfile
     let title: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 4))
         VStack(spacing: 10) {
-            HStack {
+            layout {
                 Text(title)
                     .font(.system(.subheadline, design: .monospaced, weight: .bold))
                     .foregroundStyle(OracleTheme.paper)
-                Spacer(minLength: 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text("\(profile.discoveredAnomalyCount)/\(ReceiptKind.rareCases.count)")
                     .font(.system(.headline, design: .monospaced, weight: .black))
                     .foregroundStyle(OracleTheme.yellow)
@@ -68,6 +126,7 @@ private struct CollectionProgress: View {
             }
             .accessibilityHidden(true)
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -77,20 +136,19 @@ struct AnomalyCollectionLink: View {
     let onOpen: (ReceiptDocument) -> Void
 
     var body: some View {
-        let title = language.text(russian: "Коллекция аномалий", english: "Anomaly collection", ukrainian: "Колекція аномалій")
         NavigationLink {
-            AnomalyCollectionView(viewModel: viewModel, language: language, onOpen: onOpen)
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
+            AnomalyCollectionView(viewModel: viewModel, language: language, onOpen: onOpen, showsDone: false)
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: "seal.fill")
                     .font(.title2)
                     .foregroundStyle(OracleTheme.yellow)
-                CollectionProgress(profile: viewModel.profile, title: title)
+                    .accessibilityHidden(true)
+                CollectionProgress(profile: viewModel.profile, title: language.anomalyCollectionTitle)
                 Image(systemName: "chevron.right")
                     .font(.subheadline.bold())
                     .foregroundStyle(OracleTheme.muted)
+                    .accessibilityHidden(true)
             }
             .padding(14)
         }
@@ -98,10 +156,13 @@ struct AnomalyCollectionLink: View {
     }
 }
 
-private struct AnomalyCollectionView: View {
+struct AnomalyCollectionView: View {
     @ObservedObject var viewModel: OracleViewModel
     let language: AppLanguage
     let onOpen: (ReceiptDocument) -> Void
+    var showsDone = true
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var profile: OracleProfile { viewModel.profile }
 
@@ -121,6 +182,17 @@ private struct AnomalyCollectionView: View {
             .padding(14)
         }
         .background(OracleTheme.background.ignoresSafeArea())
+        .navigationTitle(language.anomalyCollectionTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if showsDone {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(language.text(russian: "ГОТОВО", english: "DONE", ukrainian: "ГОТОВО")) { dismiss() }
+                        .font(.system(.caption, design: .monospaced, weight: .bold))
+                        .foregroundStyle(OracleTheme.yellow)
+                }
+            }
+        }
     }
 
     private var summary: some View {
@@ -128,68 +200,93 @@ private struct AnomalyCollectionView: View {
         let title = complete
             ? language.text(russian: "Коллекция собрана!", english: "Collection complete!", ukrainian: "Колекцію зібрано!")
             : language.text(russian: "Найдено типов", english: "Types discovered", ukrainian: "Знайдено типів")
+        let hint = complete ? language.text(
+            russian: "Выберите значок для своего терминала.",
+            english: "Choose a badge for your terminal.",
+            ukrainian: "Виберіть значок для свого термінала."
+        ) : language.text(
+            russian: "Каждый новый тип редкого чека открывает значок. Выберите один для своего терминала.",
+            english: "Each new type of rare receipt unlocks a badge. Choose one for your terminal.",
+            ukrainian: "Кожен новий тип рідкісного чека відкриває значок. Виберіть один для свого термінала."
+        )
         return VStack(alignment: .leading, spacing: 12) {
             CollectionProgress(profile: profile, title: title)
-            Text(language.text(
-                russian: "Каждый новый тип редкого чека открывает значок. Выберите один для своего терминала.",
-                english: "Each new type of rare receipt unlocks a badge. Choose one for your terminal.",
-                ukrainian: "Кожен новий тип рідкісного чека відкриває значок. Виберіть один для свого термінала."
-            ))
-            .font(.subheadline)
-            .foregroundStyle(OracleTheme.muted)
-            .fixedSize(horizontal: false, vertical: true)
+            Text(hint)
+            if !complete && profile.settings.supportModeEnabled {
+                Text(language.text(
+                    russian: "В режиме поддержки новые аномалии не появляются.",
+                    english: "New anomalies are paused in support mode.",
+                    ukrainian: "У режимі підтримки нові аномалії не з’являються."
+                ))
+                .foregroundStyle(OracleTheme.yellow)
+            }
         }
+        .font(.subheadline)
+        .foregroundStyle(OracleTheme.muted)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(16)
         .background(OracleTheme.panel, in: RoundedRectangle(cornerRadius: 10))
     }
 
+    private var cardLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(spacing: 14))
+    }
+
     private func locked(code: String) -> some View {
-        HStack(spacing: 14) {
+        let status = language.text(russian: "Пока не найдено", english: "Not discovered yet", ukrainian: "Ще не знайдено")
+        return cardLayout {
             Text(code)
-                .font(.system(.subheadline, design: .monospaced, weight: .bold))
-            Text("???")
-                .font(.system(.title3, design: .monospaced, weight: .black))
-                .tracking(3)
-            Spacer()
-            Image(systemName: "lock.fill")
+                .font(.system(.caption, design: .monospaced, weight: .black))
+                .fixedSize()
+                .padding(8)
+                .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(OracleTheme.muted) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("???")
+                    .font(.system(.headline, design: .monospaced, weight: .black))
+                    .tracking(3)
+                Text(status)
+                    .font(.subheadline)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(OracleTheme.muted)
-        .padding(18)
+        .padding(16)
         .background(OracleTheme.panel.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
                 .stroke(OracleTheme.muted.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(code + " · " + language.text(russian: "Ещё не найдено", english: "Not discovered yet", ukrainian: "Ще не знайдено"))
+        .accessibilityLabel(code + " · " + status)
     }
 
     private func discovered(_ kind: ReceiptKind, progress: AnomalyProgress) -> some View {
         let selected = profile.activeAnomalyBadge == kind
         let ink = OracleTheme.inkColor(for: kind)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                AnomalyBadge(kind: kind)
-                Spacer()
-                if selected {
-                    Label(language.text(russian: "На терминале", english: "On terminal", ukrainian: "На терміналі"), systemImage: "checkmark.circle.fill")
-                        .font(.system(.caption, design: .monospaced, weight: .bold))
+            cardLayout {
+                AnomalyBadge(kind: kind, stacked: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(kind.title(language: language))
+                        .font(.system(.headline, design: .monospaced, weight: .black))
+                    Text(language.text(russian: "Найдено: \(progress.count)", english: "Found: \(progress.count)", ukrainian: "Знайдено: \(progress.count)"))
+                    if !progress.lastDate.isEmpty {
+                        Text(language.text(
+                            russian: "Последняя находка: \(progress.lastDate)",
+                            english: "Last found: \(progress.lastDate)",
+                            ukrainian: "Остання знахідка: \(progress.lastDate)"
+                        ))
+                    }
+                    if selected {
+                        Label(language.text(russian: "На терминале", english: "On terminal", ukrainian: "На терміналі"), systemImage: "checkmark.circle.fill")
+                            .bold()
+                    }
                 }
+                .font(.system(.caption, design: .monospaced))
             }
-            Text(kind.title(language: language))
-                .font(.system(.headline, design: .monospaced, weight: .black))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(language.text(russian: "Найдено: \(progress.count)", english: "Found: \(progress.count)", ukrainian: "Знайдено: \(progress.count)"))
-                if !progress.lastDate.isEmpty {
-                    Text(language.text(
-                        russian: "Последняя находка: \(progress.lastDate)",
-                        english: "Last found: \(progress.lastDate)",
-                        ukrainian: "Остання знахідка: \(progress.lastDate)"
-                    ))
-                }
-            }
-            .font(.system(.caption, design: .monospaced))
-            .foregroundStyle(ink.opacity(0.8))
+            .accessibilityElement(children: .combine)
             Divider().overlay(ink.opacity(0.25))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { actions(kind, selected: selected) }
@@ -216,21 +313,20 @@ private struct AnomalyCollectionView: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(TerminalKeyStyle(color: selected ? kind.badgeColor : OracleTheme.yellow, foreground: OracleTheme.ink))
+        .accessibilityLabel(badgeTitle + " · " + kind.title(language: language))
+        .accessibilityAddTraits(selected ? .isSelected : [])
 
         if let receipt = profile.latestReceipt(for: kind) {
+            let openTitle = language.text(russian: "Открыть последний чек", english: "Open latest receipt", ukrainian: "Відкрити останній чек")
             Button {
                 onOpen(receipt)
             } label: {
-                Text(language.text(russian: "Открыть чек", english: "Open receipt", ukrainian: "Відкрити чек"))
+                Text(openTitle)
                     .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(TerminalKeyStyle(color: OracleTheme.panel, foreground: OracleTheme.paper))
-            .accessibilityHint(language.text(
-                russian: "Последний сохранённый чек этого типа",
-                english: "Most recent saved receipt of this type",
-                ukrainian: "Останній збережений чек цього типу"
-            ))
+            .accessibilityLabel(openTitle + " · " + kind.title(language: language))
         }
     }
 }

@@ -24,8 +24,10 @@ final class OracleViewModel: ObservableObject {
     @Published var reminderStatus: ReminderStatus = .ready
     var reminderTask: Task<Void, Never>?
 
-    var canceledItemIDs: Set<UUID> { currentReceipt?.canceledItemIDs ?? [] }
     var hasPrintedToday: Bool { profile.lastDailyKey == currentDayKey }
+    var showingDailyReceipt: Bool {
+        hasPrintedToday && currentReceipt?.isDaily == true && currentReceipt?.id == profile.lastDailyReceiptID
+    }
     var isBusy: Bool { isPrinting || isTearing }
     var animatesPaper: Bool { profile.settings.shouldAnimatePrinting(systemReduceMotion: systemReduceMotion) }
 
@@ -50,16 +52,8 @@ final class OracleViewModel: ObservableObject {
         let content = (try? ReceiptContent.load(language: language)) ?? .fallback(for: language)
         generator = ReceiptGenerator(content: content, language: language)
 
-        let today = ReceiptDates.dayKey(Date())
-        if let saved = profile.dailyReceipt(for: today) {
-            currentReceipt = saved
-            visibleLineCount = saved.textLines.count
-            offers = profile.settings.showOffers
-                ? generator.makeOffers(for: saved, profile: profile, random: &random)
-                : []
-        } else if profile.lastDailyKey == today, let latest = profile.history.first {
-            // Older versions may have evicted today's receipt. Keep the terminal usable.
-            openArchivedReceipt(latest)
+        if let saved = profile.lastPrintedReceipt(for: currentDayKey) {
+            openArchivedReceipt(saved)
         }
 
         #if DEBUG
@@ -102,8 +96,6 @@ final class OracleViewModel: ObservableObject {
         }
 
         let receipt = generator.generate(daily: true, profile: &profile, now: now, random: &random)
-        profile.lastDailyKey = today
-        profile.lastDailyReceiptID = receipt.id
         startPrinting(receipt)
     }
 
@@ -144,7 +136,8 @@ final class OracleViewModel: ObservableObject {
         printerAudio.stop()
         isTearing = false
         currentReceipt = receipt
-        profile.addToHistory(receipt)
+        currentDayKey = ReceiptDates.dayKey(receipt.createdAt)
+        profile.recordPrint(receipt)
         repository.save(profile)
         if receipt.isDaily { updateWidget() }
         offers = []
@@ -155,11 +148,10 @@ final class OracleViewModel: ObservableObject {
 
         guard animatesPaper, isApplicationActive else {
             finishPrinting(receipt)
+            playPrinterFeed()
             return
         }
-        if profile.settings.shouldPlayPrinterSound(isApplicationActive: isApplicationActive) {
-            printerAudio.play(tearing: false)
-        }
+        playPrinterFeed(looping: true)
 
         printingTask = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -174,6 +166,17 @@ final class OracleViewModel: ObservableObject {
             guard !Task.isCancelled else { return }
             finishPrinting(receipt)
         }
+    }
+
+    func setPrinterSound(_ enabled: Bool) {
+        guard enabled != profile.settings.printerSoundEnabled else { return }
+        profile.settings.printerSoundEnabled = enabled
+        if enabled { playPrinterFeed() } else { printerAudio.stop() }
+    }
+
+    private func playPrinterFeed(looping: Bool = false) {
+        guard profile.settings.shouldPlayPrinterSound(isApplicationActive: isApplicationActive) else { return }
+        printerAudio.play(tearing: false, looping: looping)
     }
 
     private func finishPrinting(_ receipt: ReceiptDocument) {
@@ -200,10 +203,10 @@ final class OracleViewModel: ObservableObject {
             : []
     }
 
-    func cancel(_ item: ReceiptItem) {
-        guard !isPrinting, var receipt = currentReceipt,
+    func cancel(_ item: ReceiptItem) -> AppMessage? {
+        guard !isBusy, var receipt = currentReceipt,
               receipt.items.contains(where: { $0.id == item.id }),
-              !receipt.canceledItemIDs.contains(item.id) else { return }
+              !receipt.canceledItemIDs.contains(item.id) else { return nil }
         generatorForReceipt(receipt)
             .recordCanceledItem(item, receipt: receipt, profile: &profile)
         receipt.canceledItemIDs.insert(item.id)
@@ -212,11 +215,12 @@ final class OracleViewModel: ObservableObject {
         repository.save(profile)
         haptic(.rigid)
         let language = profile.settings.selectedLanguage
-        message = AppMessage(
-            title: language.text(russian: "ОХРАНА, ОТМЕНА!", english: "SECURITY, CANCEL IT!", ukrainian: "ОХОРОНО, СКАСУВАННЯ!"),
+        return AppMessage(
+            title: language.text(russian: "Товар отменён", english: "Item canceled", ukrainian: "Товар скасовано"),
             body: language.text(
-                russian: "Позиция «\(item.displayName)» отмечена для кассы как нежелательная.",
-                english: "“\(item.displayName)” has been marked as an unwanted item.", ukrainian: "Позицію «\(item.displayName)» позначено для каси як небажану."
+                russian: "«\(item.displayName)» вычеркнуто из чека. Изменение сохранено в архиве.",
+                english: "“\(item.displayName)” has been crossed off the receipt and the change saved in your archive.",
+                ukrainian: "«\(item.displayName)» викреслено з чека. Зміну збережено в архіві."
             )
         )
     }
@@ -286,7 +290,8 @@ final class OracleViewModel: ObservableObject {
 
     func openDailyIfAvailable() {
         refreshDay()
-        guard !isBusy else { return }
+        settlePrinting()
+        tearingTask?.cancel()
         if let daily = profile.dailyReceipt(for: currentDayKey) {
             openArchivedReceipt(daily)
         } else {
@@ -351,6 +356,7 @@ final class OracleViewModel: ObservableObject {
         printerAudio.stop()
         isTearing = false
         profile.history = []
+        profile.detachPaper()
         profile.lastDailyKey = nil
         profile.lastDailyReceiptID = nil
         profile.recentRareKinds = []
@@ -431,6 +437,8 @@ final class OracleViewModel: ObservableObject {
     func tearCurrentReceipt() {
         guard !isBusy, let receipt = currentReceipt else { return }
         // Detaching the paper never changes the saved document or daily allowance.
+        profile.detachPaper()
+        repository.save(profile)
         haptic(.rigid)
         if profile.settings.shouldPlayPrinterSound(isApplicationActive: isApplicationActive) {
             printerAudio.play(tearing: true)
@@ -464,16 +472,16 @@ private final class PrinterAudioFeedback: NSObject, AVAudioPlayerDelegate {
 
     deinit { stop() }
 
-    func play(tearing: Bool) {
+    func play(tearing: Bool, looping: Bool = false) {
         stop()
         do {
             try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
             try AVAudioSession.sharedInstance().setActive(true)
             ownsSession = true
             let audio = try AVAudioPlayer(data: Self.wave(tearing: tearing))
-            audio.numberOfLoops = tearing ? 0 : -1
+            audio.numberOfLoops = looping ? -1 : 0
             audio.delegate = self
-            audio.volume = 0.22
+            audio.volume = looping || tearing ? 0.3 : 0.5
             player = audio
             audio.prepareToPlay()
             if !audio.play() { stop() }

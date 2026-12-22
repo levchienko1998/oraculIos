@@ -157,7 +157,7 @@ public struct ReceiptContent: Equatable {
     }
 }
 
-public enum ReceiptKind: String, Codable, CaseIterable, Identifiable {
+public enum ReceiptKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case regular
     case paymentDeclined
     case fateRefund
@@ -512,8 +512,12 @@ public struct TerminalSettings: Codable, Equatable {
 }
 
 public enum PrinterInteraction {
+    public static func isHorizontal(horizontal: Double, vertical: Double) -> Bool {
+        abs(horizontal) > abs(vertical) * 1.5
+    }
+
     public static func shouldTear(horizontal: Double, vertical: Double, isPrinting: Bool) -> Bool {
-        !isPrinting && abs(horizontal) >= 90 && abs(horizontal) > abs(vertical) * 1.5
+        !isPrinting && abs(horizontal) >= 90 && isHorizontal(horizontal: horizontal, vertical: vertical)
     }
 }
 
@@ -528,10 +532,17 @@ public struct AnomalyProgress: Codable, Equatable {
 }
 
 public struct OracleProfile: Codable, Equatable {
+    private struct Roll: Codable, Equatable {
+        let day: String
+        let receiptID: UUID
+    }
+
     public var settings = TerminalSettings()
     public var history: [ReceiptDocument] = []
     public var lastDailyKey: String?
     public var lastDailyReceiptID: UUID?
+    // Local printer position only. Never infer it from the order of the imported archive.
+    private var bonusOnRoll: Roll?
     public var recentItems: [String] = []
     public var returnedItems: [String] = []
     public var likedItems: [String] = []
@@ -564,6 +575,30 @@ public struct OracleProfile: Codable, Equatable {
         values.removeAll { $0 == value }
         values.insert(value, at: 0)
         self[keyPath: keyPath] = Array(values.prefix(limit))
+    }
+
+    mutating func recordPrint(_ receipt: ReceiptDocument) {
+        let day = ReceiptDates.dayKey(receipt.createdAt)
+        if receipt.isDaily {
+            lastDailyKey = day
+            lastDailyReceiptID = receipt.id
+            bonusOnRoll = nil
+        } else {
+            bonusOnRoll = Roll(day: day, receiptID: receipt.id)
+        }
+        addToHistory(receipt)
+    }
+
+    func lastPrintedReceipt(for day: String) -> ReceiptDocument? {
+        if let roll = bonusOnRoll, roll.day == day,
+           let receipt = history.first(where: { $0.id == roll.receiptID }) {
+            return receipt
+        }
+        return dailyReceipt(for: day)
+    }
+
+    mutating func detachPaper() {
+        bonusOnRoll = nil
     }
 
     public mutating func addToHistory(_ receipt: ReceiptDocument) {

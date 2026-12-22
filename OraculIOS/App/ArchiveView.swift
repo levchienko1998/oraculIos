@@ -179,6 +179,16 @@ struct ArchiveView: View {
                 .font(.system(size: 11, design: .monospaced))
                 .lineLimit(3)
 
+            if !receipt.canceledItemIDs.isEmpty {
+                Label(language.text(
+                    russian: "Отменено: \(receipt.canceledItemIDs.count) · сохранено",
+                    english: "Items canceled: \(receipt.canceledItemIDs.count) · saved",
+                    ukrainian: "Скасовано: \(receipt.canceledItemIDs.count) · збережено"
+                ), systemImage: "minus.circle")
+                .font(.system(.caption, design: .monospaced, weight: .semibold))
+                .foregroundStyle(OracleTheme.winterRed)
+            }
+
             if receipt.canMarkForecast() {
                 forecastMenu(for: receipt, ink: palette.ink)
             }

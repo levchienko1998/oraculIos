@@ -1,101 +1,127 @@
 import SwiftUI
 import WidgetKit
 
-private struct DailyEntry: TimelineEntry {
-    let date: Date
-    let language: AppLanguage
-    let prediction: String?
-
-    init(date: Date, snapshot: WidgetSnapshot) {
-        self.date = date
-        language = snapshot.language ?? .systemLanguage()
-        prediction = snapshot.prediction(on: date)
-    }
-}
+extension WidgetSnapshot.Entry: TimelineEntry {}
 
 private struct DailyProvider: TimelineProvider {
-    func placeholder(in context: Context) -> DailyEntry {
-        DailyEntry(date: Date(), snapshot: .empty)
+    typealias Entry = WidgetSnapshot.Entry
+
+    func placeholder(in context: Context) -> Entry {
+        Entry(date: Date(), snapshot: .empty)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (DailyEntry) -> Void) {
-        completion(DailyEntry(date: Date(), snapshot: WidgetSnapshot.load() ?? .empty))
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
+        completion(Entry(date: Date(), snapshot: WidgetSnapshot.load() ?? .empty))
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<DailyEntry>) -> Void) {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         let now = Date()
         let midnight = WidgetSnapshot.nextMidnight(after: now)
         let snapshot = WidgetSnapshot.load() ?? .empty
         // Pre-supply the empty state: no stale prediction if WidgetKit delays the refresh.
-        let entries = [now, midnight].map { DailyEntry(date: $0, snapshot: snapshot) }
+        let entries = [now, midnight].map { Entry(date: $0, snapshot: snapshot) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 }
 
 private struct DailyReceiptView: View {
-    let entry: DailyEntry
+    let entry: WidgetSnapshot.Entry
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var renderingMode
+    @Environment(\.showsWidgetContainerBackground) private var showsBackground
     private var language: AppLanguage { entry.language }
-    private let paper = Color(red: 1, green: 0.973, blue: 0.91)
-    private let ink = Color(red: 0.11, green: 0.10, blue: 0.09)
     private var wide: Bool { family == .systemMedium }
+    private var fullColor: Bool { renderingMode == .fullColor && showsBackground }
+    private let terminal = LinearGradient(
+        colors: [Color(red: 0.063, green: 0.169, blue: 0.161), Color(red: 0.098, green: 0.267, blue: 0.231)],
+        startPoint: .leading, endPoint: .trailing
+    )
+    private let paper = Color(red: 1, green: 0.973, blue: 0.91)
+    private let ink = Color(red: 0.094, green: 0.176, blue: 0.161)
 
     var body: some View {
         if #available(iOS 17, *) {
-            receipt.containerBackground(for: .widget) { paper }
+            receipt.containerBackground(for: .widget) { terminal }
         } else {
-            receipt.padding(14).background(paper)
+            receipt.background(terminal)
         }
     }
 
     private var receipt: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 5) {
-                Image(systemName: "printer.fill")
-                    .foregroundStyle(renderingMode == .fullColor ? Color(red: 0.74, green: 0.22, blue: 0.13) : .primary)
-                    .widgetAccentable()
-                    .accessibilityHidden(true)
-                Text(language.text(russian: "ЧЕК ДНЯ", english: "DAILY RECEIPT", ukrainian: "ЧЕК ДНЯ"))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                Spacer(minLength: 0)
-                if wide {
-                    Text(entry.date, format: .dateTime.day().month(.abbreviated))
-                        .environment(\.locale, Locale(identifier: language.localeIdentifier))
-                }
-            }
-            .font(.system(size: wide ? 13 : 11, weight: .black, design: .monospaced))
-            GeometryReader { proxy in
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0.5))
-                    path.addLine(to: CGPoint(x: proxy.size.width, y: 0.5))
-                }
-                .stroke(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-            }
-            .frame(height: 1)
-            .opacity(0.5)
+        VStack(spacing: 5) {
+            header
             Text(entry.prediction ?? language.text(
-                russian: "Откройте кассу и пробейте чек дня.",
-                english: "Open the register to print today’s receipt.",
-                ukrainian: "Відкрийте касу й надрукуйте чек дня."
+                russian: "Пробей чек дня, чтобы увидеть здесь своё предсказание.",
+                english: "Print today’s receipt to see your forecast here.",
+                ukrainian: "Пробий чек дня, щоб побачити тут своє передбачення."
             ))
-            .font(.system(size: wide ? 17 : 14, weight: .semibold, design: .rounded))
-            .minimumScaleFactor(0.76)
-            .lineLimit(wide ? 4 : 6)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .privacySensitive(entry.prediction != nil)
-            HStack(spacing: 2) {
-                ForEach(0..<3, id: \.self) { _ in
-                    Image(systemName: "barcode").resizable().frame(width: 19, height: 11)
-                }
-                Spacer()
-                Image(systemName: "arrow.up.right").font(.system(size: 12, weight: .bold))
+            .font(.system(size: wide ? 28 : 21, weight: .medium))
+            .foregroundStyle(fullColor ? ink : .primary)
+            .multilineTextAlignment(.center)
+            .lineLimit(10)
+            .minimumScaleFactor(0.5)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, wide ? 12 : 8)
+            .padding(.top, 9)
+            .padding(.bottom, 6)
+            .background {
+                // Tinted and background-free widgets need the system's own contrast.
+                if fullColor { ReceiptPaper().fill(paper).clipShape(ContainerRelativeShape()) }
             }
-            .accessibilityHidden(true)
+            .privacySensitive(entry.prediction != nil)
         }
-        .foregroundStyle(renderingMode == .fullColor ? ink : .primary)
+        .padding(7)
         .widgetURL(WidgetSnapshot.dailyURL)
+    }
+
+    private var header: some View {
+        HStack(spacing: wide ? 6 : 4) {
+            Image(systemName: "printer.fill")
+                .foregroundStyle(fullColor ? Color(red: 0.48, green: 0.89, blue: 0.81) : .primary)
+                .widgetAccentable()
+                .accessibilityHidden(true)
+            Text(wide
+                 ? language.text(russian: "Предсказание дня", english: "Today’s forecast", ukrainian: "Передбачення дня")
+                 : language.text(russian: "Чек дня", english: "Daily receipt", ukrainian: "Чек дня"))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .foregroundStyle(fullColor ? Color.white : .primary)
+            Spacer(minLength: 0)
+            if let dateLabel = entry.dateLabel {
+                Text(dateLabel)
+                    .accessibilityLabel(Text(entry.date, format: .dateTime.day().month(.wide)
+                        .locale(Locale(identifier: language.localeIdentifier))))
+                    .font(.system(size: wide ? 13 : 11, weight: .semibold, design: .monospaced))
+                    .fixedSize()
+                    .foregroundStyle(fullColor ? ink : .primary)
+                    .padding(.horizontal, wide ? 7 : 5)
+                    .padding(.vertical, 3)
+                    .background {
+                        if fullColor { RoundedRectangle(cornerRadius: 6).fill(Color(red: 1, green: 0.84, blue: 0.47)) }
+                    }
+            }
+        }
+        .font(.system(size: wide ? 15 : 12, weight: .semibold))
+        .frame(minHeight: wide ? 22 : 19)
+        .padding(.horizontal, wide ? 6 : 4)
+    }
+}
+
+private struct ReceiptPaper: Shape {
+    func path(in rect: CGRect) -> Path {
+        let teeth = max(1, Int(rect.width / 10))
+        let step = rect.width / CGFloat(teeth)
+        return Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            for i in 0..<teeth {
+                let x = rect.minX + CGFloat(i) * step
+                path.addLine(to: CGPoint(x: x + step / 2, y: rect.minY + 3))
+                path.addLine(to: CGPoint(x: x + step, y: rect.minY))
+            }
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
+        }
     }
 }
 
@@ -108,5 +134,6 @@ struct OraculWidget: Widget {
         .configurationDisplayName("widget.title")
         .description("widget.description")
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }

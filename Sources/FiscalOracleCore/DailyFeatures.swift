@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 
 /// Wall-clock time, not an absolute date or an interval of 24 hours.
 public struct ReminderTime: Equatable {
@@ -33,8 +34,12 @@ extension Calendar {
 }
 
 struct ReminderPlan: Equatable {
+    static let dailyID = "fiscal-oracle.daily"
+    static let testID = "fiscal-oracle.daily.test"
+
     let time: ReminderTime
     let title: String
+    let testTitle: String
     let body: String
 
     init?(settings: TerminalSettings) {
@@ -42,11 +47,41 @@ struct ReminderPlan: Equatable {
         time = settings.reminderTime
         let language = settings.selectedLanguage
         title = language.text(russian: "Чек дня", english: "Daily receipt", ukrainian: "Чек дня")
+        testTitle = language.text(
+            russian: "Проверочное уведомление",
+            english: "Test notification",
+            ukrainian: "Тестове сповіщення"
+        )
         body = language.text(
             russian: "Загляните в кассу за сегодняшним предсказанием.",
             english: "Open the register for today’s prediction.",
             ukrainian: "Зазирніть до каси за сьогоднішнім передбаченням."
         )
+    }
+
+    var dailyTrigger: UNCalendarNotificationTrigger {
+        UNCalendarNotificationTrigger(dateMatching: time.components, repeats: true)
+    }
+
+    /// A nil trigger delivers the test immediately, without replacing the daily request.
+    func request(test: Bool) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = test ? testTitle : title
+        content.body = body
+        content.sound = .default
+        return UNNotificationRequest(
+            identifier: test ? Self.testID : Self.dailyID,
+            content: content,
+            trigger: test ? nil : dailyTrigger
+        )
+    }
+
+    func matchesDailyRequest(_ request: UNNotificationRequest) -> Bool {
+        guard request.identifier == Self.dailyID,
+              let trigger = request.trigger as? UNCalendarNotificationTrigger else { return false }
+        return trigger.repeats && trigger.dateComponents == time.components
+            && request.content.title == title && request.content.body == body
+            && request.content.sound != nil
     }
 }
 

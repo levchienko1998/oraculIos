@@ -2,12 +2,14 @@ import SwiftUI
 import UserNotifications
 
 enum ReminderStatus {
-    case ready, requesting, blocked, failed
+    case ready, requesting, blocked, failed, scheduled, testing, testSent, testFailed
+}
+
+private enum ReminderOperation {
+    case enable, reconcile, test
 }
 
 extension OracleViewModel {
-    private static let reminderID = "fiscal-oracle.daily"
-
     func setReminderEnabled(_ enabled: Bool) {
         if !enabled {
             profile.settings.reminderEnabled = false
@@ -18,31 +20,44 @@ extension OracleViewModel {
 
     func setReminderTime(_ date: Date) {
         profile.settings.reminderTime = ReminderTime(pickerDate: date)
-        if profile.settings.reminderEnabled { reconcileReminder() }
+        if profile.settings.reminderEnabled {
+            reminderStatus = .ready
+            reconcileReminder()
+        }
     }
 
-    /// Serialize replacements: an in-flight add must finish before a later cancellation.
     func reconcileReminder(requestPermission: Bool = false) {
         guard reminderStatus != .requesting else { return }
         if requestPermission { reminderStatus = .requesting }
+        updateReminder(requestPermission ? .enable : .reconcile)
+    }
+
+    func sendTestReminder() {
+        guard profile.settings.reminderEnabled, reminderStatus != .testing else { return }
+        reminderStatus = .testing
+        updateReminder(.test)
+    }
+
+    /// Serialize operations: an in-flight add must finish before a later cancellation.
+    private func updateReminder(_ operation: ReminderOperation) {
         let previous = reminderTask
-        previous?.cancel()
+        if operation != .test { previous?.cancel() }
         reminderTask = Task { [weak self] in
             await previous?.value
             guard !Task.isCancelled, let self else { return }
             let center = UNUserNotificationCenter.current()
-            let ids = [Self.reminderID]
+            let ids = [ReminderPlan.dailyID, ReminderPlan.testID]
             func remove() {
                 center.removePendingNotificationRequests(withIdentifiers: ids)
                 center.removeDeliveredNotifications(withIdentifiers: ids)
             }
-            let wantsReminder = requestPermission || self.profile.settings.reminderEnabled
+            let wantsReminder = operation == .enable || self.profile.settings.reminderEnabled
             guard wantsReminder || self.reminderStatus == .blocked else {
                 remove()
                 return
             }
             do {
-                if requestPermission {
+                if operation == .enable {
                     _ = try await center.requestAuthorization(options: [.alert, .sound])
                 }
                 let authorization = await center.notificationSettings().authorizationStatus
@@ -60,17 +75,27 @@ extension OracleViewModel {
                 var settings = self.profile.settings
                 settings.reminderEnabled = true
                 guard let plan = ReminderPlan(settings: settings) else { return }
-                let content = UNMutableNotificationContent()
-                content.title = plan.title
-                content.body = plan.body
-                content.sound = .default
-                let trigger = UNCalendarNotificationTrigger(dateMatching: plan.time.components, repeats: true)
-                try await center.add(UNNotificationRequest(identifier: Self.reminderID, content: content, trigger: trigger))
+                if operation == .test {
+                    try await center.add(plan.request(test: true))
+                    if !Task.isCancelled { self.reminderStatus = .testSent }
+                    return
+                }
+                // Leave an existing local calendar trigger alone on foregrounding, even
+                // if iOS has delayed presentation. A changed time replaces the same ID.
+                let pending = await center.pendingNotificationRequests()
+                guard !Task.isCancelled else { return }
+                if !pending.contains(where: plan.matchesDailyRequest) {
+                    try await center.add(plan.request(test: false))
+                }
                 guard !Task.isCancelled else { return }
                 self.profile.settings.reminderEnabled = true
-                self.reminderStatus = .ready
+                self.reminderStatus = .scheduled
             } catch {
                 guard !Task.isCancelled else { return }
+                if operation == .test {
+                    self.reminderStatus = .testFailed
+                    return
+                }
                 remove()
                 self.profile.settings.reminderEnabled = false
                 self.reminderStatus = .failed
@@ -108,7 +133,66 @@ struct DailyReminderView: View {
             .foregroundStyle(OracleTheme.yellow)
         case .ready, .requesting:
             EmptyView()
+        case .scheduled, .testing, .testSent, .testFailed:
+            if let plan = ReminderPlan(settings: settings) {
+                TimelineView(.everyMinute) { _ in
+                    if let next = plan.dailyTrigger.nextTriggerDate() {
+                        let date = next.formatted(.dateTime.locale(Locale(identifier: language.localeIdentifier))
+                            .day().month(.abbreviated).hour().minute())
+                        Text(language.text(
+                            russian: "Следующее напоминание: ",
+                            english: "Next reminder: ",
+                            ukrainian: "Наступне нагадування: "
+                        ) + date)
+                        .font(.system(.caption, design: .monospaced, weight: .semibold))
+                        .foregroundStyle(OracleTheme.teal)
+                        .accessibilityIdentifier("reminder-next")
+                    }
+                }
+                Button(action: viewModel.sendTestReminder) {
+                    Label(language.text(
+                        russian: "Проверить уведомления",
+                        english: "Test notifications",
+                        ukrainian: "Перевірити сповіщення"
+                    ), systemImage: "bell.badge")
+                    .font(.system(.subheadline, design: .monospaced, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(TerminalKeyStyle(color: OracleTheme.teal.opacity(0.12), foreground: OracleTheme.teal))
+                .disabled(viewModel.reminderStatus == .testing)
+                .accessibilityIdentifier("reminder-test")
+                testFeedback
+            }
         }
+    }
+
+    private var testFeedback: some View {
+        Group {
+            if viewModel.reminderStatus == .testFailed {
+                Text(language.text(
+                    russian: "Не удалось отправить тест. Проверьте настройки уведомлений в iOS.",
+                    english: "Couldn’t send the test. Check your iOS notification settings.",
+                    ukrainian: "Не вдалося надіслати тест. Перевірте налаштування сповіщень в iOS."
+                ))
+                .foregroundStyle(OracleTheme.yellow)
+            } else if viewModel.reminderStatus == .testSent {
+                Text(language.text(
+                    russian: "Тест отправлен. Проверьте Центр уведомлений.",
+                    english: "Test sent. Check Notification Center.",
+                    ukrainian: "Тест надіслано. Перевірте Центр сповіщень."
+                ))
+                .foregroundStyle(OracleTheme.teal)
+            } else {
+                Text(language.text(
+                    russian: "В режиме фокусирования iOS может отложить показ уведомления.",
+                    english: "Focus may delay notifications on iOS.",
+                    ukrainian: "У режимі зосередження iOS може відкласти показ сповіщення."
+                ))
+                .foregroundStyle(OracleTheme.muted)
+            }
+        }
+        .font(.system(.caption, design: .monospaced))
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {
@@ -131,6 +215,7 @@ struct DailyReminderView: View {
                 displayedComponents: .hourAndMinute
             )
             .environment(\.timeZone, Calendar.fixedClock.timeZone)
+            .environment(\.locale, Locale(identifier: language.localeIdentifier))
             .tint(OracleTheme.yellow)
             .accessibilityIdentifier("reminder-time")
             status

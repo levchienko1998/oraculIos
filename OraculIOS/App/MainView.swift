@@ -3,6 +3,8 @@ import SwiftUI
 private enum PresentedSheet: String, Identifiable {
     case archive
     case settings
+    case collection
+    case stores
     case newYear
     case cancel
 
@@ -15,9 +17,12 @@ struct MainView: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @StateObject private var viewModel = OracleViewModel()
     @State private var presentedSheet: PresentedSheet?
+    @State private var cancellationFeedback: AppMessage?
     @State private var receiptToShare: ReceiptDocument?
     @State private var askingRegister = false
-    @GestureState private var tearDrag: CGFloat = 0
+    @GestureState private var draggingPaper = false
+    @State private var paperDrag = PaperDrag()
+    @State private var tearDirection: CGFloat = 1
 
     private var language: AppLanguage { viewModel.profile.settings.selectedLanguage }
     private var festive: Bool { viewModel.profile.settings.fateStore == .newYear }
@@ -30,20 +35,9 @@ struct MainView: View {
             } else {
                 OracleTheme.background.ignoresSafeArea()
             }
-            VStack(spacing: 10) {
+            VStack(spacing: 6) {
                 topControls
-                HStack(spacing: 8) {
-                    Text(festive ? FateStore.newYear.title(language: language).uppercased() :
-                            language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"))
-                        .font(.system(size: 21, weight: .black, design: .rounded))
-                        .foregroundStyle(festive ? OracleTheme.winterGold : .white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                    if let badge = viewModel.profile.activeAnomalyBadge {
-                        AnomalyBadge(kind: badge)
-                            .accessibilityLabel(badge.title(language: language))
-                    }
-                }
+                collectionButton
 
                 if viewModel.isPrinting {
                     Text(language.text(
@@ -70,10 +64,10 @@ struct MainView: View {
                                     onAcceptOffer: viewModel.accept
                                 )
                                 .offset(
-                                    x: viewModel.isTearing ? 500 : tearDrag,
+                                    x: viewModel.isTearing ? 500 * tearDirection : paperDrag.offset,
                                     y: viewModel.isTearing ? 80 : (viewModel.isPrinting && viewModel.visibleLineCount == 0 ? -50 : 0)
                                 )
-                                .rotationEffect(.degrees(viewModel.isTearing && viewModel.animatesPaper ? 10 : 0))
+                                .rotationEffect(.degrees(viewModel.isTearing && viewModel.animatesPaper ? 10 * tearDirection : 0))
                                 .opacity(viewModel.isTearing || (viewModel.isPrinting && viewModel.visibleLineCount == 0) ? 0 : 1)
                                 .animation(viewModel.animatesPaper ? .easeIn(duration: 0.24) : nil, value: viewModel.isTearing)
                                 .animation(viewModel.animatesPaper ? .linear(duration: 0.08) : nil, value: viewModel.visibleLineCount)
@@ -91,7 +85,10 @@ struct MainView: View {
                     .overlay {
                         RoundedRectangle(cornerRadius: 7)
                             .stroke(Color.white.opacity(0.13), lineWidth: 1)
+                            .allowsHitTesting(false)
                     }
+                    .simultaneousGesture(tearGesture)
+                    .accessibilityIdentifier("receipt-roll")
                     .onChange(of: viewModel.visibleLineCount) { _ in
                         withAnimation(viewModel.animatesPaper ? .easeOut(duration: 0.10) : nil) {
                             proxy.scrollTo("receipt-bottom", anchor: .bottom)
@@ -102,7 +99,7 @@ struct MainView: View {
                 if viewModel.currentReceipt != nil && !viewModel.isPrinting { tearHandle }
 
                 HStack(spacing: 8) {
-                    if viewModel.currentReceipt == nil || !viewModel.hasPrintedToday || viewModel.currentReceipt?.isRegisterAnswer == true {
+                    if !viewModel.showingDailyReceipt {
                         dailyButton
                     }
                     askRegisterButton
@@ -130,6 +127,10 @@ struct MainView: View {
             if phase == .active { viewModel.refreshDay() }
         }
         .onChange(of: systemReduceMotion) { viewModel.updateSystemReduceMotion($0) }
+        .onChange(of: draggingPaper) { active in
+            // GestureState also resets on system cancellation, where onEnded isn't called.
+            if !active { paperDrag = PaperDrag() }
+        }
         .onOpenURL { url in
             guard url == WidgetSnapshot.dailyURL else { return }
             showDailyReceipt()
@@ -159,20 +160,22 @@ struct MainView: View {
                 dismissButton: .default(Text(language.text(russian: "ПОНЯТНО", english: "OK", ukrainian: "ЗРОЗУМІЛО")))
             )
         }
-        .sheet(item: $presentedSheet) { sheet in
+        .sheet(item: $presentedSheet, onDismiss: {
+            if let feedback = cancellationFeedback {
+                cancellationFeedback = nil
+                viewModel.message = feedback
+            }
+        }) { sheet in
             switch sheet {
             case .archive:
-                ArchiveView(
-                    viewModel: viewModel,
-                    language: language,
-                    onOpen: { receipt in
-                        viewModel.openArchivedReceipt(receipt)
-                        presentedSheet = nil
-                    }
-                )
+                ArchiveView(viewModel: viewModel, language: language, onOpen: openReceipt)
+            case .collection:
+                NavigationStack {
+                    AnomalyCollectionView(viewModel: viewModel, language: language, onOpen: openReceipt)
+                }
             case .settings:
                 SettingsView(viewModel: viewModel)
-            case .newYear:
+            case .newYear, .stores:
                 NavigationStack {
                     FateStorePicker(language: language, selection: Binding(
                         get: { viewModel.profile.settings.fateStore },
@@ -180,7 +183,7 @@ struct MainView: View {
                             viewModel.selectStore(store)
                             presentedSheet = nil
                         }
-                    ), preview: .newYear)
+                    ), preview: sheet == .newYear ? .newYear : nil)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(language.text(russian: "Закрыть", english: "Close", ukrainian: "Закрити")) {
@@ -191,16 +194,14 @@ struct MainView: View {
                 }
                 .preferredColorScheme(.dark)
             case .cancel:
-                CancelItemView(
-                    receipt: viewModel.currentReceipt,
-                    canceledItemIDs: viewModel.canceledItemIDs,
-                    language: language,
-                    onCancel: { item in
-                        viewModel.cancel(item)
+                if let receipt = viewModel.currentReceipt {
+                    CancelItemView(receipt: receipt, language: language) { item in
+                        cancellationFeedback = viewModel.cancel(item)
                         presentedSheet = nil
                     }
-                )
-                .presentationDetents([.medium, .large])
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                }
             }
         }
         .sheet(item: $receiptToShare) { receipt in
@@ -210,8 +211,41 @@ struct MainView: View {
         .environment(\.locale, Locale(identifier: language.localeIdentifier))
     }
 
+    private func openReceipt(_ receipt: ReceiptDocument) {
+        viewModel.openArchivedReceipt(receipt)
+        presentedSheet = nil
+    }
+
+    private var collectionButton: some View {
+        Button {
+            presentedSheet = .collection
+        } label: {
+            HStack(spacing: 8) {
+                Text(festive ? FateStore.newYear.title(language: language).uppercased() :
+                        language.text(russian: "ФИСКАЛЬНЫЙ ОРАКУЛ", english: "FISCAL ORACLE", ukrainian: "ФІСКАЛЬНИЙ ОРАКУЛ"))
+                    .font(.system(size: 21, weight: .black, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let badge = viewModel.profile.activeAnomalyBadge {
+                    AnomalyBadge(kind: badge)
+                }
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 12, weight: .bold))
+            }
+            .foregroundStyle(festive ? OracleTheme.winterGold : .white)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(viewModel.isBusy)
+        .accessibilityLabel(language.anomalyCollectionTitle)
+        .accessibilityValue(viewModel.profile.activeAnomalyBadge?.title(language: language) ?? "")
+        .accessibilityIdentifier("terminal-collection")
+    }
+
     private func showDailyReceipt() {
         askingRegister = false
+        cancellationFeedback = nil
         presentedSheet = nil
         receiptToShare = nil
         viewModel.openDailyIfAvailable()
@@ -296,6 +330,7 @@ struct MainView: View {
     @ViewBuilder private var printerHeader: some View {
         if festive || viewModel.profile.settings.shouldSuggestNewYear() {
             HStack(spacing: 6) {
+                storeButton(compact: true)
                 Button {
                     if festive { viewModel.printWishReceipt() } else { presentedSheet = .newYear }
                 } label: {
@@ -328,21 +363,46 @@ struct MainView: View {
                 }
             }
         } else {
-            standardPrinterHeader
+            storeButton(compact: false)
         }
+    }
+
+    private var storeIcon: String {
+        if #available(iOS 17, *) { return "storefront.fill" }
+        return "bag.fill"
+    }
+
+    private func storeButton(compact: Bool) -> some View {
+        Button {
+            presentedSheet = .stores
+        } label: {
+            if compact {
+                Image(systemName: storeIcon)
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: 46, height: 50)
+            } else {
+                standardPrinterHeader
+            }
+        }
+        .buttonStyle(TerminalKeyStyle(color: OracleTheme.panel, foreground: OracleTheme.yellow))
+        .disabled(viewModel.isBusy)
+        .accessibilityLabel(language.storesTitle)
+        .accessibilityValue(viewModel.profile.settings.fateStore.title(language: language))
+        .accessibilityIdentifier("terminal-stores")
     }
 
     private var standardPrinterHeader: some View {
         ZStack(alignment: .bottom) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(OracleTheme.panel)
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
-            Text(printerTitle)
+            HStack(spacing: 8) {
+                Image(systemName: storeIcon)
+                Text(printerTitle)
+                    .foregroundStyle(viewModel.profile.settings.supportModeEnabled ? OracleTheme.teal : .white)
+                Image(systemName: "chevron.down")
+            }
                 .font(.system(size: 12, weight: .bold, design: .monospaced))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-                .foregroundStyle(viewModel.profile.settings.supportModeEnabled ? OracleTheme.teal : .white)
+                .padding(.horizontal, 8)
                 .padding(.bottom, 17)
             Capsule()
                 .fill(.black.opacity(0.78))
@@ -371,6 +431,7 @@ struct MainView: View {
         }
         .buttonStyle(TerminalKeyStyle(color: OracleTheme.red))
         .disabled(viewModel.isBusy)
+        .accessibilityIdentifier("daily-receipt")
     }
 
     private var askRegisterButton: some View {
@@ -399,6 +460,10 @@ struct MainView: View {
                 russian: "Загадай вопрос, на который можно ответить «да» или «нет». Вводить его не нужно.",
                 english: "Think of a yes or no question. No need to type it.",
                 ukrainian: "Загадай питання, на яке можна відповісти «так» чи «ні». Вводити його не потрібно."
+            ) + "\n\n" + language.text(
+                russian: "Спрашивай сколько угодно. Один раз в день печатается только чек дня.",
+                english: "Ask as often as you like. Only the daily receipt is limited to one per day.",
+                ukrainian: "Питай скільки завгодно. Лише чек дня друкується раз на день."
             ) + "\n\n" + language.answerDisclaimer)
         }
     }
@@ -407,12 +472,13 @@ struct MainView: View {
         HStack(spacing: 7) {
             actionButton(
                 icon: "xmark",
-                label: language.text(russian: "ОХРАНА, ОТМЕНА!", english: "Security, cancel it!", ukrainian: "Охороно, скасування!"),
+                label: language.cancelItemTitle,
                 color: Color(red: 199 / 255, green: 61 / 255, blue: 50 / 255)
             ) {
                 presentedSheet = .cancel
             }
             .disabled(viewModel.currentReceipt?.items.isEmpty != false)
+            .accessibilityIdentifier("cancel-item")
             .opacity(viewModel.currentReceipt?.isRegisterAnswer == true ? 0.4 : 1)
 
             actionButton(
@@ -434,6 +500,7 @@ struct MainView: View {
             ) {
                 viewModel.printExtraReceipt()
             }
+            .accessibilityIdentifier("extra-receipt")
         }
         .padding(4)
         .background(Color.black.opacity(0.22))
@@ -460,13 +527,14 @@ struct MainView: View {
 
     private var tearHandle: some View {
         Button {
+            tearDirection = 1
             viewModel.tearCurrentReceipt()
         } label: {
             VStack(spacing: 4) {
                 Label(language.text(russian: "ОТОРВАТЬ ЧЕК", english: "TEAR OFF RECEIPT", ukrainian: "ВІДІРВАТИ ЧЕК"), systemImage: "scissors")
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
-                Text(language.text(russian: "Смахните вбок или нажмите · чек останется в архиве",
-                                   english: "Swipe sideways or tap · kept in your archive", ukrainian: "Змахніть убік або натисніть · чек залишиться в архіві"))
+                Text(language.text(russian: "Проведи по чеку вбок или нажми здесь · чек останется в архиве",
+                                   english: "Swipe across the receipt or tap here · kept in your archive", ukrainian: "Змахни чек убік або натисни тут · чек залишиться в архіві"))
                     .font(.system(size: 9, design: .monospaced))
                     .multilineTextAlignment(.center)
             }
@@ -477,16 +545,40 @@ struct MainView: View {
         .buttonStyle(.plain)
         .disabled(viewModel.isBusy)
         .accessibilityHint(language.text(russian: "Снимает бумагу с экрана, не удаляя чек", english: "Removes paper from the screen without deleting the receipt", ukrainian: "Прибирає папір з екрана, не видаляючи чек"))
-        .simultaneousGesture(DragGesture(minimumDistance: 15)
-            .updating($tearDrag) { value, state, _ in
-                if viewModel.animatesPaper && !viewModel.isBusy && abs(value.translation.width) > abs(value.translation.height) * 1.5 {
-                    state = max(-110, min(110, value.translation.width))
+        .accessibilityIdentifier("tear-receipt")
+        .simultaneousGesture(tearGesture)
+    }
+
+    private struct PaperDrag {
+        var receiptID: UUID?
+        var started = false
+        var offset: CGFloat = 0
+    }
+
+    // Track in the stationary viewport, not relative to the moving paper.
+    private var tearGesture: some Gesture {
+        DragGesture(minimumDistance: 15, coordinateSpace: .global)
+            .updating($draggingPaper) { _, dragging, _ in dragging = true }
+            .onChanged { value in
+                let delta = value.translation
+                if !paperDrag.started {
+                    paperDrag.started = true
+                    if !viewModel.isBusy, PrinterInteraction.isHorizontal(horizontal: delta.width, vertical: delta.height) {
+                        paperDrag.receiptID = viewModel.currentReceipt?.id
+                    }
+                }
+                if paperDrag.receiptID != nil, viewModel.animatesPaper {
+                    paperDrag.offset = max(-110, min(110, delta.width))
                 }
             }
             .onEnded { value in
-                if PrinterInteraction.shouldTear(horizontal: Double(value.translation.width), vertical: Double(value.translation.height), isPrinting: viewModel.isBusy) {
-                    viewModel.tearCurrentReceipt()
-                }
-            })
+                defer { paperDrag = PaperDrag() }
+                guard let id = paperDrag.receiptID, id == viewModel.currentReceipt?.id,
+                      PrinterInteraction.shouldTear(horizontal: value.translation.width,
+                                                    vertical: value.translation.height,
+                                                    isPrinting: viewModel.isBusy) else { return }
+                tearDirection = value.translation.width < 0 ? -1 : 1
+                viewModel.tearCurrentReceipt()
+            }
     }
 }

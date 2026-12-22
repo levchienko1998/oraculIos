@@ -12,8 +12,34 @@ struct WidgetSnapshot: Codable, Equatable {
     let prediction: String?
 
     func prediction(on date: Date, calendar: Calendar = .current) -> String? {
-        guard dayKey == ReceiptDates.dayKey(date, calendar: calendar) else { return nil }
+        guard dayKey == ReceiptDates.dayKey(date, calendar: calendar),
+              let prediction, !prediction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return nil }
         return prediction
+    }
+
+    // Resolve both values in the same local day when creating a timeline entry.
+    // A delayed widget refresh must not relabel an old forecast with a new date.
+    struct Entry {
+        let date: Date
+        let language: AppLanguage
+        let prediction: String?
+        let dateLabel: String?
+
+        init(date: Date, snapshot: WidgetSnapshot, calendar: Calendar = .current) {
+            self.date = date
+            language = snapshot.language ?? .systemLanguage()
+            prediction = snapshot.prediction(on: date, calendar: calendar)
+            guard prediction != nil else {
+                dateLabel = nil
+                return
+            }
+            let day = calendar.component(.day, from: date)
+            let month = calendar.component(.month, from: date)
+            dateLabel = language == .english
+                ? String(format: "%02d/%02d", month, day)
+                : String(format: "%02d.%02d", day, month)
+        }
     }
 
     static func nextMidnight(after date: Date, calendar: Calendar = .current) -> Date {
