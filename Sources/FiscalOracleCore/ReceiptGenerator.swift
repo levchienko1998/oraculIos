@@ -174,9 +174,21 @@ public struct ReceiptGenerator {
     }
 
     private var winterCatalog: NewYearContent {
-        guard let catalog = content.newYear, Set(catalog.items).count >= 4, Set(catalog.wishes).count >= 2
+        guard let catalog = content.newYear, catalog.items.count >= 4,
+              Set(catalog.items).count == catalog.items.count, Set(catalog.wishes).count >= 2
         else { return .fallback(language) }
         return catalog
+    }
+
+    private func festiveItems(store: FateStore, at date: Date, number: Int) -> [String] {
+        let count = NewYearSeason.itemCount(store: store, at: date, number: number)
+        guard count > 0 else { return [] }
+        let catalog = winterCatalog.items
+        // Outside the New Year shop the low two bits already determine eligibility.
+        let first = (store == .newYear ? number : number / 4) % catalog.count
+        guard count == 2 else { return [catalog[first]] }
+        let offset = 1 + (number / catalog.count) % (catalog.count - 1)
+        return [catalog[first], catalog[(first + offset) % catalog.count]]
     }
 
     public func generateWishReceipt<R: OracleRandomSource>(
@@ -212,10 +224,12 @@ public struct ReceiptGenerator {
         random: inout R
     ) -> ReceiptDocument {
         let support = profile.settings.supportModeEnabled
+        let store = profile.settings.store(at: now)
         let pool = receiptPool(for: profile.settings, at: now)
         let probeTheme = pool == nil ? pickProbeTheme(profile: &profile, now: now, random: &random) : nil
         let kind: ReceiptKind = support ? .regular : pickKind(daily: daily, profile: &profile, random: &random)
-        let number = String(1_000 + random.nextInt(upperBound: 9_000))
+        let checkNumber = 1_000 + random.nextInt(upperBound: 9_000)
+        let number = String(checkNumber)
         let cashier = support
             ? language.text(russian: "Друг на смене", english: "A friend on duty", ukrainian: "Друг на зміні")
             : pick(
@@ -231,14 +245,10 @@ public struct ReceiptGenerator {
         switch kind {
         case .regular:
             let count = 4 + random.nextInt(upperBound: 2)
-            // Reuse the number so decorating an ordinary receipt doesn't change the forecast or next draw.
-            var festiveItem: String?
-            if profile.settings.fateStore == .newYear, pool == nil, let index = Int(number) {
-                let catalog = winterCatalog
-                festiveItem = catalog.items[index % catalog.items.count]
-            }
+            let festive = !support && profile.settings.receiptTheme == .automatic
+                ? festiveItems(store: store, at: now, number: checkNumber) : []
             let items = pickItems(count: count, probeTheme: probeTheme, pool: pool?.items, profile: &profile,
-                                  festiveItem: festiveItem, random: &random)
+                                  festiveItems: festive, random: &random)
             let pickedPrediction = themedPrediction ?? pickPrediction(profile: &profile, now: now, random: &random)
             document = ReceiptDocument(
                 createdAt: now,
@@ -433,7 +443,7 @@ public struct ReceiptGenerator {
             recordGenerated(daily: daily, tone: nil, kind: kind, now: now, profile: &profile)
         }
 
-        return profile.settings.fateStore.issue(document)
+        return store.issue(document)
     }
 
     public func makeOffers<R: OracleRandomSource>(
@@ -538,7 +548,7 @@ public struct ReceiptGenerator {
         pool: ToneBuckets?,
         profile: inout OracleProfile,
         price: String = "0.00",
-        festiveItem: String? = nil,
+        festiveItems: [String] = [],
         random: inout R
     ) -> [ReceiptItem] {
         var selected: [String] = []
@@ -569,7 +579,9 @@ public struct ReceiptGenerator {
             }
         }
 
-        if let festiveItem, !selected.isEmpty { selected[selected.count - 1] = festiveItem }
+        for (index, item) in festiveItems.prefix(selected.count).enumerated() {
+            selected[selected.count - 1 - index] = item
+        }
         let visible = Array(selected.prefix(count))
         for item in visible.reversed() {
             profile.remember(item, at: \.recentItems, limit: 45)

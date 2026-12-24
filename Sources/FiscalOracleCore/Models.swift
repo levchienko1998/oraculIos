@@ -454,7 +454,8 @@ public enum ReceiptTheme: String, CaseIterable, Identifiable {
 public struct TerminalSettings: Codable, Equatable {
     public var vibrationEnabled = true
     public var showOffers = true
-    public var reduceMotion = false
+    // Read older profiles without losing their instant printing preference.
+    var reduceMotion = false
     public var printSpeed: PrintSpeed = .normal
     public var language: AppLanguage?
     public var printerSound: Bool?
@@ -464,6 +465,12 @@ public struct TerminalSettings: Codable, Equatable {
     private var supportMode: Bool?
     private var dailyReminderEnabled: Bool?
     private var dailyReminderMinutes: Int?
+    private(set) var widgetStyle: WidgetAppearance?
+
+    var widgetAppearance: WidgetAppearance {
+        get { widgetStyle ?? WidgetAppearance() }
+        set { widgetStyle = newValue == WidgetAppearance() ? nil : newValue }
+    }
 
     public init() {}
 
@@ -483,8 +490,26 @@ public struct TerminalSettings: Codable, Equatable {
     }
 
     public var fateStore: FateStore {
-        get { fateStoreKey.flatMap(FateStore.init(rawValue:)) ?? .classic }
-        set { fateStoreKey = newValue == .classic ? nil : newValue.rawValue }
+        get { store(at: Date()) }
+        set { fateStoreKey = newValue.rawValue }
+    }
+
+    public func store(at date: Date, calendar: Calendar = .current) -> FateStore {
+        if let fateStoreKey { return FateStore(rawValue: fateStoreKey) ?? .classic }
+        guard let season = NewYearSeason.id(at: date, calendar: calendar),
+              dismissedNewYearSeason != season else { return .classic }
+        return .newYear
+    }
+
+    public var usesSeasonalStore: Bool {
+        guard fateStoreKey == nil else { return false }
+        guard let season = NewYearSeason.id() else { return true }
+        return dismissedNewYearSeason != season
+    }
+
+    public mutating func useSeasonalStore() {
+        fateStoreKey = nil
+        dismissedNewYearSeason = nil
     }
 
     public var supportModeEnabled: Bool {
@@ -503,7 +528,7 @@ public struct TerminalSettings: Codable, Equatable {
     }
 
     public func shouldAnimatePrinting(systemReduceMotion: Bool) -> Bool {
-        !reduceMotion && !systemReduceMotion && printSpeed != .instant
+        !systemReduceMotion && printSpeed != .instant
     }
 
     public func shouldPlayPrinterSound(isApplicationActive: Bool) -> Bool {

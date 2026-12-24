@@ -17,14 +17,26 @@ final class NewYearTests: XCTestCase {
         XCTAssertNil(NewYearSeason.id(at: end, calendar: calendar))
 
         var settings = TerminalSettings()
-        XCTAssertTrue(settings.shouldSuggestNewYear(at: start, calendar: calendar))
-        XCTAssertFalse(settings.shouldSuggestNewYear(at: end, calendar: calendar))
+        XCTAssertTrue(settings.usesSeasonalStore)
+        XCTAssertEqual(settings.store(at: start.addingTimeInterval(-1), calendar: calendar), .classic)
+        XCTAssertEqual(settings.store(at: start, calendar: calendar), .newYear)
+        XCTAssertEqual(settings.store(at: end.addingTimeInterval(-1), calendar: calendar), .newYear)
+        XCTAssertEqual(settings.store(at: end, calendar: calendar), .classic)
         settings.dismissedNewYearSeason = 2027
         settings = try JSONDecoder().decode(TerminalSettings.self, from: JSONEncoder().encode(settings))
-        XCTAssertFalse(settings.shouldSuggestNewYear(at: newYear, calendar: calendar))
-        XCTAssertTrue(settings.shouldSuggestNewYear(at: next, calendar: calendar))
-        settings.fateStore = .newYear
-        XCTAssertFalse(settings.shouldSuggestNewYear(at: next, calendar: calendar))
+        XCTAssertEqual(settings.store(at: newYear, calendar: calendar), .classic)
+        XCTAssertEqual(settings.store(at: next, calendar: calendar), .newYear)
+        for store in FateStore.allCases {
+            settings.fateStore = store
+            settings = try JSONDecoder().decode(TerminalSettings.self, from: JSONEncoder().encode(settings))
+            XCTAssertFalse(settings.usesSeasonalStore)
+            XCTAssertEqual(settings.store(at: end, calendar: calendar), store)
+            XCTAssertEqual(settings.store(at: next, calendar: calendar), store)
+        }
+        settings.useSeasonalStore()
+        XCTAssertTrue(settings.usesSeasonalStore)
+        XCTAssertEqual(settings.store(at: newYear, calendar: calendar), .newYear)
+        XCTAssertEqual(settings.store(at: end, calendar: calendar), .classic)
     }
 
     func testEachCatalogFitsThePaperAndCyclesThroughAllWishesWithoutRepeating() throws {

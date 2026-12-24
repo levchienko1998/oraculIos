@@ -195,6 +195,62 @@ struct DailyReminderView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    private func paletteName(_ palette: WidgetAppearance.Palette) -> String {
+        switch palette {
+        case .classic: language.text(russian: "Классика", english: "Classic", ukrainian: "Класика")
+        case .graphite: language.text(russian: "Графит", english: "Graphite", ukrainian: "Графіт")
+        case .ivory: language.text(russian: "Слоновая кость", english: "Ivory", ukrainian: "Слонова кістка")
+        case .lavender: language.text(russian: "Лаванда", english: "Lavender", ukrainian: "Лаванда")
+        }
+    }
+
+    private var widgetControls: some View {
+        let now = Date()
+        let entry = WidgetSnapshot.Entry(date: now, snapshot: viewModel.profile.widgetSnapshot(at: now))
+        let preview = WidgetReceipt(entry: entry, wide: true)
+        let colorLabel = language.text(russian: "Цвет виджета", english: "Widget color", ukrainian: "Колір віджета")
+        let opacityLabel = language.text(
+            russian: "Непрозрачность фона", english: "Background opacity", ukrainian: "Непрозорість фону"
+        )
+        return VStack(alignment: .leading, spacing: 8) {
+            preview
+                .frame(maxWidth: 350, minHeight: 150, maxHeight: 150)
+                .background { preview.surface }
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .frame(maxWidth: .infinity)
+                .environment(\.colorScheme, .dark)
+                .accessibilityIdentifier("widget-preview")
+            HStack {
+                Text(colorLabel)
+                Spacer(minLength: 0)
+                Picker(colorLabel, selection: $viewModel.profile.settings.widgetAppearance.palette) {
+                    ForEach(WidgetAppearance.Palette.allCases, id: \.self) { palette in
+                        Text(paletteName(palette)).tag(palette)
+                    }
+                }
+                .pickerStyle(.menu)
+                .tint(OracleTheme.yellow)
+                .accessibilityIdentifier("widget-color")
+            }
+            Text(opacityLabel)
+            Picker(opacityLabel, selection: $viewModel.profile.settings.widgetAppearance.opacity) {
+                ForEach(WidgetAppearance.opacitySteps, id: \.self) { percent in
+                    Text(verbatim: "\(percent)%").tag(percent)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("widget-opacity")
+            Text(language.text(
+                russian: "Оформление общее для всех виджетов на домашнем экране. iOS может сохранить системный фон или изменить цвета. На экране блокировки цвета выбирает iOS.",
+                english: "This style applies to all Home Screen widgets. iOS may keep a system background or change the colors. Lock Screen colors are set by iOS.",
+                ukrainian: "Оформлення спільне для всіх віджетів на початковому екрані. iOS може залишити системний фон або змінити кольори. На замкненому екрані кольори вибирає iOS."
+            ))
+            .font(.system(.caption, design: .monospaced))
+            .foregroundStyle(OracleTheme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle(isOn: Binding(
@@ -224,13 +280,14 @@ struct DailyReminderView: View {
                 russian: "ВИДЖЕТ «ЧЕК ДНЯ»", english: "DAILY RECEIPT WIDGET", ukrainian: "ВІДЖЕТ «ЧЕК ДНЯ»"
             ), systemImage: "rectangle.grid.1x2")
             Text(language.text(
-                russian: "Добавьте виджет на домашний экран. После печати он покажет предсказание из чека дня до полуночи.",
-                english: "Add the widget to your Home Screen. After you print, it shows your daily prediction until midnight.",
-                ukrainian: "Додайте віджет на початковий екран. Після друку він показуватиме передбачення з чека дня до опівночі."
+                russian: "После печати виджет показывает предсказание до полуночи. На экран блокировки можно добавить короткий текст или круглую кнопку для открытия чека.",
+                english: "Once printed, your prediction appears until midnight. On the Lock Screen, add a short preview or a circular shortcut to your daily receipt.",
+                ukrainian: "Після друку віджет показує передбачення до опівночі. На замкнений екран можна додати короткий текст або круглу кнопку для відкриття чека."
             ))
             .font(.system(.caption, design: .monospaced))
             .foregroundStyle(OracleTheme.muted)
             .fixedSize(horizontal: false, vertical: true)
+            widgetControls
         }
         .font(.system(size: 11, weight: .bold, design: .monospaced))
         .disabled(viewModel.reminderStatus == .requesting)

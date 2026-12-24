@@ -129,7 +129,7 @@ struct SettingsView: View {
             divider
             NavigationLink {
                 FateStorePicker(language: language, selection: Binding(
-                    get: { viewModel.profile.settings.fateStore }, set: viewModel.selectStore
+                    get: { viewModel.storeSelection }, set: viewModel.selectStore
                 ))
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
@@ -241,12 +241,6 @@ struct SettingsView: View {
             )
             .disabled(viewModel.profile.settings.supportModeEnabled)
             divider
-            terminalToggle(
-                language.text(russian: "УМЕНЬШИТЬ АНИМАЦИЮ", english: "REDUCE MOTION", ukrainian: "ЗМЕНШИТИ РУХ"),
-                isOn: $viewModel.profile.settings.reduceMotion
-            )
-            divider
-
             VStack(alignment: .leading, spacing: 9) {
                 Text(language.text(russian: "СКОРОСТЬ ПЕЧАТИ", english: "PRINT SPEED", ukrainian: "ШВИДКІСТЬ ДРУКУ"))
                     .font(.system(size: 11, weight: .bold, design: .monospaced))
@@ -290,13 +284,6 @@ struct SettingsView: View {
                 russian: "На iPhone включено «Уменьшение движения». Чек появится сразу при любой скорости.",
                 english: "Reduce Motion is on in iOS. Receipts appear instantly at any speed.",
                 ukrainian: "На iPhone ввімкнено «Зменшення руху». Чек з’явиться одразу за будь-якої швидкості."
-            )
-        }
-        if viewModel.profile.settings.reduceMotion {
-            return language.text(
-                russian: "Движение уменьшено: чек появляется сразу. Выключи этот режим для печати по строкам.",
-                english: "Reduced motion prints instantly. Turn it off to print line by line.",
-                ukrainian: "Рух зменшено: чек з’являється одразу. Вимкни цей режим для друку по рядках."
             )
         }
         return viewModel.animatesPaper
@@ -360,32 +347,47 @@ extension AppLanguage {
 
 struct FateStorePicker: View {
     let language: AppLanguage
-    @Binding var selection: FateStore
-    @State private var preview: FateStore
+    @Binding var selection: FateStore?
+    @State private var preview: FateStore?
+    private let choices: [FateStore?] = [nil] + FateStore.allCases.map(Optional.some)
     @Environment(\.dismiss) private var dismiss
 
-    init(language: AppLanguage, selection: Binding<FateStore>, preview: FateStore? = nil) {
+    init(language: AppLanguage, selection: Binding<FateStore?>) {
         self.language = language
         _selection = selection
-        _preview = State(initialValue: preview ?? selection.wrappedValue)
+        _preview = State(initialValue: selection.wrappedValue)
     }
 
     var body: some View {
-        let sample = preview.preview(language: language)
+        let effective = preview ?? TerminalSettings().fateStore
+        let sample = effective.preview(language: language)
         ScrollView {
             VStack(spacing: 12) {
                 VStack(spacing: 0) {
-                    ForEach(FateStore.allCases) { store in
+                    ForEach(choices, id: \.self) { store in
                         Button {
                             preview = store
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: preview == store ? "checkmark.circle.fill" : "circle")
                                     .foregroundStyle(preview == store ? OracleTheme.yellow : OracleTheme.muted)
-                                Text(store.title(language: language))
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(store?.title(language: language) ?? language.text(
+                                        russian: "По сезону", english: "Seasonal auto", ukrainian: "За сезоном"
+                                    ))
                                     .font(.system(.subheadline, design: .monospaced, weight: .semibold))
-                                    .multilineTextAlignment(.leading)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                    if store == nil {
+                                        Text(language.text(
+                                            russian: "С 1 декабря по 14 января — Новогодняя лавка, в остальное время — классический магазин.",
+                                            english: "Dec 1–Jan 14: New Year Shop. Otherwise: Classic.",
+                                            ukrainian: "З 1 грудня до 14 січня — Новорічна крамниця, решту часу — класичний магазин."
+                                        ))
+                                        .font(.caption)
+                                        .foregroundStyle(OracleTheme.muted)
+                                    }
+                                }
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
                                 if store == .newYear {
                                     Image(systemName: "gift.fill").foregroundStyle(OracleTheme.winterGold)
@@ -399,14 +401,14 @@ struct FateStorePicker: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(preview == store ? .isSelected : [])
-                        .accessibilityIdentifier("store-" + store.rawValue)
+                        .accessibilityIdentifier("store-" + (store?.rawValue ?? "auto"))
                         if store != FateStore.allCases.last { Divider().overlay(OracleTheme.muted.opacity(0.22)) }
                     }
                 }
                 .foregroundStyle(.white)
                 .background(OracleTheme.panel, in: RoundedRectangle(cornerRadius: 10))
 
-                if preview == .newYear {
+                if effective == .newYear {
                     Text(language.text(
                         russian: "Зимние товары и три кассира. Бонусный «Чек желаний» не заменяет чек дня.",
                         english: "Winter items and three cashiers. The bonus Wish receipt doesn't use up your daily receipt.",

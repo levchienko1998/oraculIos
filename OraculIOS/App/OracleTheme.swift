@@ -178,21 +178,8 @@ struct NewYearGarland: View {
     }
 }
 
-private struct TerminalReduceMotionKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    var terminalReduceMotion: Bool {
-        get { self[TerminalReduceMotionKey.self] }
-        set { self[TerminalReduceMotionKey.self] = newValue }
-    }
-}
-
 struct TerminalKeyStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @Environment(\.terminalReduceMotion) private var localReduceMotion
-    private var reduceMotion: Bool { systemReduceMotion || localReduceMotion }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var color: Color
     var foreground: Color = .white
 

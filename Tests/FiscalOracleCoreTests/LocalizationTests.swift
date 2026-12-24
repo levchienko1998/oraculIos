@@ -128,6 +128,7 @@ final class LocalizationTests: XCTestCase {
     private func assertUkrainianGeneration(content: ReceiptContent) throws {
         let generator = ReceiptGenerator(content: content, language: .ukrainian)
         var profile = OracleProfile()
+        profile.settings.fateStore = .classic
         var random = SeededOracleRandom(seed: 42)
         var kinds = Set<ReceiptKind>()
         for _ in 0..<500 {

@@ -5,7 +5,6 @@ private enum PresentedSheet: String, Identifiable {
     case settings
     case collection
     case stores
-    case newYear
     case cancel
 
     var id: String { rawValue }
@@ -175,15 +174,15 @@ struct MainView: View {
                 }
             case .settings:
                 SettingsView(viewModel: viewModel)
-            case .newYear, .stores:
+            case .stores:
                 NavigationStack {
                     FateStorePicker(language: language, selection: Binding(
-                        get: { viewModel.profile.settings.fateStore },
+                        get: { viewModel.storeSelection },
                         set: { store in
                             viewModel.selectStore(store)
                             presentedSheet = nil
                         }
-                    ), preview: sheet == .newYear ? .newYear : nil)
+                    ))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(language.text(russian: "Закрыть", english: "Close", ukrainian: "Закрити")) {
@@ -207,7 +206,6 @@ struct MainView: View {
         .sheet(item: $receiptToShare) { receipt in
             ReceiptSharePreview(receipt: receipt, language: language, onShare: viewModel.recordShare)
         }
-        .environment(\.terminalReduceMotion, viewModel.profile.settings.reduceMotion)
         .environment(\.locale, Locale(identifier: language.localeIdentifier))
     }
 
@@ -328,39 +326,28 @@ struct MainView: View {
     }
 
     @ViewBuilder private var printerHeader: some View {
-        if festive || viewModel.profile.settings.shouldSuggestNewYear() {
+        if festive {
             HStack(spacing: 6) {
                 storeButton(compact: true)
-                Button {
-                    if festive { viewModel.printWishReceipt() } else { presentedSheet = .newYear }
-                } label: {
+                Button(action: viewModel.printWishReceipt) {
                     HStack(spacing: 10) {
                         Image(systemName: "gift.fill").foregroundStyle(OracleTheme.winterGold)
                         VStack(spacing: 2) {
-                            Text(festive ? language.wishReceiptTitle : FateStore.newYear.title(language: language))
+                            Text(language.wishReceiptTitle)
                                 .font(.system(.headline, design: .rounded, weight: .bold))
                             Text(printerTitle)
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                         }
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                        if !festive { Image(systemName: "chevron.right").font(.caption) }
                     }
                     .padding(.horizontal, 6)
                     .frame(maxWidth: .infinity, minHeight: 50)
                 }
-                .buttonStyle(TerminalKeyStyle(color: festive ? OracleTheme.winterRed : OracleTheme.winterInk,
+                .buttonStyle(TerminalKeyStyle(color: OracleTheme.winterRed,
                                               foreground: OracleTheme.winterPaper))
                 .disabled(viewModel.isBusy)
-                .accessibilityIdentifier(festive ? "wish-receipt" : "new-year-preview")
-                if !festive {
-                    Button(action: viewModel.dismissSeasonSuggestion) {
-                        Image(systemName: "xmark").frame(width: 44, height: 44)
-                    }
-                    .foregroundStyle(.white)
-                    .accessibilityLabel(language.text(russian: "Скрыть на этот сезон", english: "Hide for this season",
-                                                      ukrainian: "Сховати на цей сезон"))
-                }
+                .accessibilityIdentifier("wish-receipt")
             }
         } else {
             storeButton(compact: false)
@@ -435,20 +422,26 @@ struct MainView: View {
     }
 
     private var askRegisterButton: some View {
-        Button {
+        let unlimited = language.text(russian: "Без лимита", english: "Unlimited", ukrainian: "Без ліміту")
+        return Button {
             askingRegister = true
         } label: {
-            Label(language.askRegisterTitle.uppercased(), systemImage: "questionmark.circle.fill")
-                .font(.system(size: 14, weight: .black, design: .monospaced))
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: 54)
+            VStack(spacing: 2) {
+                Label(language.askRegisterTitle.uppercased(), systemImage: "questionmark.circle.fill")
+                    .font(.system(size: 14, weight: .black, design: .monospaced))
+                Text(unlimited)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            }
+            .lineLimit(2)
+            .minimumScaleFactor(0.8)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 54)
         }
         .buttonStyle(TerminalKeyStyle(color: OracleTheme.teal, foreground: OracleTheme.ink))
         .disabled(viewModel.isBusy)
         .accessibilityLabel(language.askRegisterTitle)
+        .accessibilityValue(unlimited)
         .accessibilityIdentifier("ask-register")
         .alert(language.askRegisterTitle, isPresented: $askingRegister) {
             Button(language.text(russian: "Пробить ответ", english: "Print answer", ukrainian: "Пробити відповідь")) {

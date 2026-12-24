@@ -28,20 +28,32 @@ final class PrinterPolicyTests: XCTestCase {
         }
     }
 
-    func testPrintingAnimationHonorsSystemAndLocalMotionSettingsAndInstantSpeed() {
+    func testLegacyMotionPreferenceMigratesToInstantOnce() {
+        let repository = ProfileRepository(key: UUID().uuidString)
+        defer { repository.remove() }
+        var profile = OracleProfile()
+        profile.settings.printSpeed = .slow
+        profile.settings.printerSoundEnabled = true
+        repository.save(profile)
+        XCTAssertEqual(repository.load(), profile)
+        profile.settings.reduceMotion = true
+        repository.save(profile)
+        var migrated = repository.load()
+        XCTAssertEqual(migrated.settings.printSpeed, .instant)
+        XCTAssertTrue(migrated.settings.printerSoundEnabled)
+        XCTAssertFalse(migrated.settings.reduceMotion)
+        migrated.settings.printSpeed = .normal
+        repository.save(migrated)
+        XCTAssertEqual(repository.load().settings.printSpeed, .normal)
+    }
+
+    func testPrintingAnimationHonorsSystemMotionSettingsAndInstantSpeed() {
         var settings = TerminalSettings()
         for speed in PrintSpeed.allCases {
-            for localReduceMotion in [false, true] {
-                for systemReduceMotion in [false, true] {
-                    settings.printSpeed = speed
-                    settings.reduceMotion = localReduceMotion
-                    let expected = speed != .instant && !localReduceMotion && !systemReduceMotion
-                    XCTAssertEqual(
-                        settings.shouldAnimatePrinting(systemReduceMotion: systemReduceMotion),
-                        expected,
-                        "speed=\(speed), local=\(localReduceMotion), system=\(systemReduceMotion)"
-                    )
-                }
+            for systemReduceMotion in [false, true] {
+                settings.printSpeed = speed
+                XCTAssertEqual(settings.shouldAnimatePrinting(systemReduceMotion: systemReduceMotion),
+                               speed != .instant && !systemReduceMotion)
             }
         }
     }

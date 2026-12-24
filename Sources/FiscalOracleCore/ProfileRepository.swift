@@ -13,6 +13,11 @@ public struct ProfileRepository {
         guard let data = defaults.data(forKey: key),
               var profile = try? JSONDecoder().decode(OracleProfile.self, from: data)
         else { return OracleProfile() }
+        if profile.settings.reduceMotion {
+            profile.settings.printSpeed = .instant
+            profile.settings.reduceMotion = false
+            save(profile)
+        }
         profile.reconcileAnomalyCollection()
         return profile
     }

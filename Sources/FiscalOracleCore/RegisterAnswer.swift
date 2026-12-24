@@ -74,6 +74,6 @@ public extension ReceiptGenerator {
             footer: language.answerDisclaimer, language: language
         )
         receipt.registerAnswerID = answer.id
-        return profile.settings.fateStore.issue(receipt)
+        return profile.settings.store(at: now).issue(receipt)
     }
 }

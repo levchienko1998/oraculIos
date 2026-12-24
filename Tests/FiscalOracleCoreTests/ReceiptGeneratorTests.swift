@@ -34,6 +34,7 @@ final class ReceiptGeneratorTests: XCTestCase {
         let content = try ReceiptContent.load(language: .english)
         let generator = ReceiptGenerator(content: content, language: .english)
         var profile = OracleProfile()
+        profile.settings.fateStore = .classic
         var random = SeededOracleRandom(seed: 42)
 
         let receipt = generator.generate(daily: true, profile: &profile, random: &random)

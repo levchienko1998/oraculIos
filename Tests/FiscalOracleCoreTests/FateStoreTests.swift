@@ -20,7 +20,7 @@ final class FateStoreTests: XCTestCase {
 
     func testClassicAndUnknownSettingsPreserveLegacyReceipts() throws {
         var profile = OracleProfile()
-        XCTAssertEqual(profile.settings.fateStore, .classic)
+        XCTAssertEqual(profile.settings.store(at: now), .classic)
         let generator = ReceiptGenerator(content: .fallbackEnglish, language: .english)
         var draws = Draws()
         let receipt = generator.generate(daily: false, profile: &profile, now: now, random: &draws)
@@ -115,6 +115,41 @@ final class FateStoreTests: XCTestCase {
                 seen.formUnion(festive)
             }
             XCTAssertEqual(seen, Set(catalog.items))
+        }
+    }
+
+    func testWinterStockAcrossAllStoresAndAutomaticSeasonChange() throws {
+        let winter = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-21T12:00:00Z"))
+        let generator = ReceiptGenerator(content: try .load(language: .ukrainian), language: .ukrainian)
+        let catalog = try XCTUnwrap(generator.content.newYear)
+        var automatic = OracleProfile()
+        var draws = Draws()
+        let daily = generator.generate(daily: true, profile: &automatic, now: winter, random: &draws)
+        XCTAssertEqual(daily.storeImprint?.store, .newYear)
+        XCTAssertEqual(generator.generateAnswer(profile: automatic, now: winter, random: &draws).storeImprint?.store, .newYear)
+        XCTAssertNil(generator.generateAnswer(profile: automatic, now: now, random: &draws).storeImprint)
+        XCTAssertNil(generator.generate(daily: false, profile: &automatic, now: now, random: &draws).storeImprint)
+        XCTAssertTrue(automatic.settings.usesSeasonalStore)
+
+        for store in FateStore.allCases {
+            for offset in 0..<4 {
+                var profile = OracleProfile()
+                profile.settings.fateStore = store
+                var random = Draws(numberOffset: offset)
+                let receipt = generator.generate(daily: offset < 2, profile: &profile, now: winter, random: &random)
+                let festive = receipt.items.map(\.canonicalName).filter(catalog.items.contains)
+                let expected = store == .newYear ? [2, 1, 2, 1] : [0, 1, 1, 1]
+                XCTAssertEqual(festive.count, expected[offset], store.rawValue)
+                XCTAssertEqual(Set(festive).count, festive.count)
+                XCTAssertEqual(profile.recentItems, receipt.items.map(\.displayName))
+            }
+        }
+        for theme in ReceiptTheme.allCases {
+            var profile = OracleProfile()
+            profile.settings.receiptTheme = theme
+            profile.settings.supportModeEnabled = theme == .automatic
+            let receipt = generator.generate(daily: true, profile: &profile, now: winter, random: &draws)
+            XCTAssertTrue(Set(receipt.items.map(\.canonicalName)).isDisjoint(with: catalog.items))
         }
     }
 

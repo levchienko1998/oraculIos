@@ -97,7 +97,8 @@ extension OracleProfile {
         return WidgetSnapshot(
             language: settings.language,
             dayKey: receipt == nil ? nil : today,
-            prediction: receipt?.prediction
+            prediction: receipt?.prediction,
+            appearance: settings.widgetStyle
         )
     }
 }

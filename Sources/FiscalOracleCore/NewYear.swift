@@ -42,11 +42,12 @@ enum NewYearSeason {
         if parts.month == 1 && day <= 14 { return year }
         return nil
     }
-}
 
-extension TerminalSettings {
-    public func shouldSuggestNewYear(at date: Date = Date(), calendar: Calendar = .current) -> Bool {
-        guard fateStore != .newYear, let season = NewYearSeason.id(at: date, calendar: calendar) else { return false }
-        return dismissedNewYearSeason != season
+    // The 9,000 possible receipt numbers split evenly into quarters. Reusing the number
+    // lets us decorate the paper without changing the forecast or the next random draw.
+    static func itemCount(store: FateStore, at date: Date, number: Int) -> Int {
+        let inSeason = id(at: date) != nil
+        if store == .newYear { return inSeason && number.isMultiple(of: 2) ? 2 : 1 }
+        return inSeason && !number.isMultiple(of: 4) ? 1 : 0
     }
 }

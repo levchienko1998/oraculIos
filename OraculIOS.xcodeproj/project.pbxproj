@@ -26,9 +26,11 @@
 		A1000000000000000000001E /* WeeklyReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001E /* WeeklyReport.swift */; };
 		A10000000000000000000020 /* ArchiveTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000020 /* ArchiveTransfer.swift */; };
 		A10000000000000000000018 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* WidgetSnapshot.swift */; };
+		A10000000000000000000024 /* WidgetReceipt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000008 /* WidgetReceipt.swift */; };
 		A1000000000000000000001A /* ReceiptLocale.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* ReceiptLocale.swift */; };
 		A20000000000000000000000 /* OraculWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B20000000000000000000000 /* OraculWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A20000000000000000000001 /* OraculWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000001 /* OraculWidget.swift */; };
+		A20000000000000000000005 /* WidgetReceipt.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000008 /* WidgetReceipt.swift */; };
 		A20000000000000000000002 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* WidgetSnapshot.swift */; };
 		A20000000000000000000004 /* ReceiptLocale.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* ReceiptLocale.swift */; };
 		A20000000000000000000003 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000003 /* Localizable.strings */; };
@@ -94,6 +96,7 @@
 		B10000000000000000000019 /* OraculIOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OraculIOS/OraculIOS.entitlements; sourceTree = SOURCE_ROOT; };
 		B20000000000000000000000 /* OraculWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OraculWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B20000000000000000000001 /* OraculWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OraculWidget.swift; sourceTree = "<group>"; };
+		B20000000000000000000008 /* WidgetReceipt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetReceipt.swift; sourceTree = "<group>"; };
 		B20000000000000000000002 /* OraculWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OraculWidget.entitlements; sourceTree = "<group>"; };
 		B20000000000000000000004 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B20000000000000000000005 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -205,6 +208,7 @@
 			isa = PBXGroup;
 			children = (
 				B20000000000000000000001 /* OraculWidget.swift */,
+				B20000000000000000000008 /* WidgetReceipt.swift */,
 				B20000000000000000000003 /* Localizable.strings */,
 				B20000000000000000000007 /* Info.plist */,
 				B20000000000000000000002 /* OraculWidget.entitlements */,
@@ -334,6 +338,7 @@
 				A1000000000000000000001E /* WeeklyReport.swift in Sources */,
 				A10000000000000000000020 /* ArchiveTransfer.swift in Sources */,
 				A10000000000000000000018 /* WidgetSnapshot.swift in Sources */,
+				A10000000000000000000024 /* WidgetReceipt.swift in Sources */,
 				A1000000000000000000001A /* ReceiptLocale.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -343,6 +348,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A20000000000000000000001 /* OraculWidget.swift in Sources */,
+				A20000000000000000000005 /* WidgetReceipt.swift in Sources */,
 				A20000000000000000000002 /* WidgetSnapshot.swift in Sources */,
 				A20000000000000000000004 /* ReceiptLocale.swift in Sources */,
 			);

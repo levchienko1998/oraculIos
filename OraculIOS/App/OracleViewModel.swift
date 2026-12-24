@@ -113,14 +113,15 @@ final class OracleViewModel: ObservableObject {
         startPrinting(receipt)
     }
 
-    func selectStore(_ store: FateStore) {
-        profile.settings.fateStore = store
-        dismissSeasonSuggestion()
+    var storeSelection: FateStore? {
+        profile.settings.usesSeasonalStore ? nil : profile.settings.fateStore
     }
 
-    func dismissSeasonSuggestion() {
-        if let season = NewYearSeason.id() {
-            profile.settings.dismissedNewYearSeason = season
+    func selectStore(_ store: FateStore?) {
+        if let store {
+            profile.settings.fateStore = store
+        } else {
+            profile.settings.useSeasonalStore()
         }
     }
 
@@ -302,6 +303,7 @@ final class OracleViewModel: ObservableObject {
     func saveSettings() {
         reloadGeneratorIfNeeded()
         repository.save(profile)
+        updateWidget()
         if !profile.settings.printerSoundEnabled { printerAudio.stop() }
         if isPrinting && !animatesPaper { settlePrinting() }
         // Previewing or changing the store must leave the current roll and its offers intact.
